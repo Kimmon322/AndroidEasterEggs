@@ -1,67 +1,58 @@
 package com.dede.android_eggs.views.settings.compose.prefs
 
-import android.content.Intent
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AppRegistration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.android.launcher2.RocketLauncher
-import com.dede.android_eggs.util.LocalEvent
+import com.dede.android_eggs.data.EasterEggRepository
 import com.dede.android_eggs.views.main.compose.EasterEggLogo
 import com.dede.android_eggs.views.main.util.EasterEggHelp.VersionFormatter
-import com.dede.android_eggs.views.settings.compose.basic.ExpandOptionsPref
-import com.dede.android_eggs.views.settings.compose.basic.Option
-import com.dede.android_eggs.views.settings.compose.basic.OptionShapes
-import com.dede.android_eggs.views.settings.compose.basic.SettingPrefUtil
-import com.dede.android_eggs.views.settings.compose.basic.SwitchOption
+import com.dede.android_eggs.settings_ui.basic.ExpandOptionsPref
+import com.dede.android_eggs.settings_ui.basic.OptionShapes
+import com.dede.android_eggs.settings_ui.basic.SwitchOption
 import com.dede.basic.provider.ComponentProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.dede.android_eggs.resources.R as StringsR
 
 @Composable
-fun ComponentManagerPref(viewModel: ComponentManagerViewModel = viewModel()) {
+fun ComponentManagerPref() {
     val componentList = if (LocalInspectionMode.current) {
         emptyList()
     } else {
-        viewModel.componentList
+        hiltViewModel<ComponentManagerViewModel>().componentList
     }
+    ComponentManagerPrefContent(componentList)
+}
+
+@Preview
+@Composable
+internal fun ComponentManagerPrefContent(
+    componentList: List<ComponentProvider.Component> = emptyList(),
+) {
     ExpandOptionsPref(
         leadingIcon = Icons.Rounded.AppRegistration,
         title = stringResource(id = StringsR.string.label_component_manager),
     ) {
         val context = LocalContext.current
-        Option(
-            shape = OptionShapes.borderShape,
-            leadingIcon = {
-                EasterEggLogo(
-                    res = com.android.launcher2.R.mipmap.ic_rocket_launcher,
-                    modifier = Modifier.size(30.dp),
-                    contentDescription = stringResource(id = com.android.launcher2.R.string.dream_name),
-                )
-            },
-            title = stringResource(com.android.launcher2.R.string.dream_name),
-            desc = stringResource(com.android.launcher2.R.string.rocket_launcher_desc),
-            onClick = {
-                context.startActivity(Intent(context, RocketLauncher::class.java))
-                LocalEvent.poster().post(SettingPrefUtil.ACTION_CLOSE_SETTING)
-            }
-        )
 
-        Spacer(modifier = Modifier.height(1.dp))
-
-        val componentCount = componentList.size
-        componentList.forEachIndexed { index, component ->
-            val formatter = VersionFormatter.create(component.apiLevelRange, component.nicknameRes)
+        val supportedList = componentList.filter { it.isSupported() }
+        val componentCount = supportedList.size
+        supportedList.forEachIndexed { index, component ->
+            var checked by remember { mutableStateOf(component.isEnabled(context)) }
+            val formatter = VersionFormatter.create(component.versions, component.nicknameRes)
             SwitchOption(
                 shape = OptionShapes.indexOfShape(index = index, optionsCount = componentCount),
                 leadingIcon = {
@@ -73,20 +64,19 @@ fun ComponentManagerPref(viewModel: ComponentManagerViewModel = viewModel()) {
                 },
                 title = stringResource(id = component.nameRes),
                 desc = formatter.format(context),
-                value = component.isEnabled(context),
+                checked = checked,
                 onCheckedChange = {
+                    checked = it
                     component.setEnabled(context, it)
                 },
             )
-        }
-        for (component in viewModel.componentList) {
-            if (!component.isSupported()) continue
-
         }
     }
 }
 
 @HiltViewModel
 class ComponentManagerViewModel @Inject constructor(
-    val componentList: List<@JvmSuppressWildcards ComponentProvider.Component>
-) : ViewModel()
+    repository: EasterEggRepository,
+) : ViewModel() {
+    val componentList = repository.components
+}

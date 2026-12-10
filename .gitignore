@@ -4,11 +4,14 @@
 .kotlin/errors
 .DS_Store
 /build
+/**/build
 /captures
 .externalNativeBuild
 .cxx
 local.properties
 key.properties
-
+.codex/environments
+.vscode
+/.zcode
+.zcodeignore
 fastlane/report.xml
-Gemfile.lock

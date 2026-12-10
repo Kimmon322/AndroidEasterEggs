@@ -31,9 +31,14 @@ updates:
 
   - package-ecosystem: "pip"
     directories:
-      - "/script/icons"
       - "/script/blurhash"
-      - "/script/crowdin"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+
+  - package-ecosystem: "bundler"
+    directory: "/"
     schedule:
       interval: "weekly"
     commit-message:

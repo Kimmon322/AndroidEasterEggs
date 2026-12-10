@@ -5,12 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Browser
-import androidx.annotation.StringRes
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
-import androidx.core.os.bundleOf
-import com.dede.android_eggs.views.settings.compose.prefs.ThemePrefUtil
+import com.dede.android_eggs.preferences.AppSettings
+import com.dede.android_eggs.system_colors.SystemColors
+import com.dede.basic.bundleBuilder
 import com.dede.basic.createChooser
 import com.dede.basic.getConfigurationLocales
 
@@ -23,20 +23,21 @@ import com.dede.basic.getConfigurationLocales
 object CustomTabsBrowser {
 
     @JvmStatic
-    fun launchUrl(context: Context, @StringRes urlId: Int) {
-        launchUrl(context, context.getString(urlId).toUri())
+    fun launchUrl(context: Context, url: String) {
+        launchUrl(context, url.toUri())
     }
 
     @JvmStatic
     fun launchUrl(context: Context, uri: Uri) {
-        val colorScheme = when (ThemePrefUtil.getThemeModeValue(context)) {
-            ThemePrefUtil.DARK, ThemePrefUtil.AMOLED -> CustomTabsIntent.COLOR_SCHEME_DARK
-            ThemePrefUtil.LIGHT -> CustomTabsIntent.COLOR_SCHEME_LIGHT
+        val colorScheme = when (AppSettings.nightMode.get(context)) {
+            AppSettings.NIGHT_MODE_DARK,
+            AppSettings.NIGHT_MODE_AMOLED -> CustomTabsIntent.COLOR_SCHEME_DARK
+            AppSettings.NIGHT_MODE_LIGHT -> CustomTabsIntent.COLOR_SCHEME_LIGHT
             else -> CustomTabsIntent.COLOR_SCHEME_SYSTEM
         }
 
         val params = CustomTabColorSchemeParams.Builder()
-            .setToolbarColor(ThemeUtils.getThemedSurfaceColor())
+            .setToolbarColor(SystemColors.getSurfaceContainerColor(context))
             .build()
 
         val builder = CustomTabsIntent.Builder()
@@ -51,13 +52,13 @@ object CustomTabsBrowser {
             val applicationId = context.packageName
             putExtra(
                 Intent.EXTRA_REFERRER,
-                Uri.parse("android-app://%s".format(applicationId))
+                "android-app://%s".format(applicationId).toUri()
             )
-            val headers = bundleOf(
+            val headers = bundleBuilder {
                 // https://developer.android.google.cn/guide/topics/resources/app-languages?hl=zh-cn#consider-header
                 // https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Headers/Accept-Language
-                "Accept-Language" to context.getConfigurationLocales().toLanguageTags()
-            )
+                putString("Accept-Language", context.getConfigurationLocales().toLanguageTags())
+            }
             putExtra(Browser.EXTRA_HEADERS, headers)
             putExtra(Browser.EXTRA_APPLICATION_ID, applicationId)
         }
@@ -66,6 +67,11 @@ object CustomTabsBrowser {
         } catch (_: Exception) {
             launchUrlByBrowser(context, uri)
         }
+    }
+
+    @JvmStatic
+    fun launchUrlByBrowser(context: Context, url: String) {
+        launchUrlByBrowser(context, url.toUri())
     }
 
     @JvmStatic

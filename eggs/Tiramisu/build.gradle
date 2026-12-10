@@ -1,21 +1,15 @@
 plugins {
-    id("easter.egg.library")
+    id("easter.eggs.library")
 }
 
 android {
     namespace = "com.android_t.egg"
     resourcePrefix = "t_"
-
-    sourceSets {
-        main {
-            res.srcDirs = ['res']
-            java.srcDirs = ['src']
-            manifest.srcFile 'AndroidManifest.xml'
-        }
-    }
 }
 
 dependencies {
+    implementation(project(":core:analog-clock"))
+    implementation(project(":core:system-colors"))
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core)
     implementation(libs.androidx.recyclerview)

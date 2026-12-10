@@ -1,30 +1,120 @@
 package com.dede.android_eggs.views.theme
 
 import android.content.Context
-import android.os.Build
+import android.util.Log
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import com.dede.android_eggs.views.settings.compose.prefs.DynamicColorPrefUtil
-import com.dede.android_eggs.views.settings.compose.prefs.ThemePrefUtil
-import com.dede.basic.globalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import com.dede.android_eggs.system_colors.SystemTonalColors
+import com.dede.android_eggs.views.theme.settings.ColorSourcePrefUtil
+import com.dede.android_eggs.settings_state.ProvideAppSettingsState
+import com.dede.android_eggs.views.theme.settings.ThemePrefUtil
+import com.materialkolor.material3.dynamicColorScheme
 
+private const val TAG = "Theme"
+
+@Composable
+fun isDarkThemeMode(themeMode: Int): Boolean {
+    return when (themeMode) {
+        ThemePrefUtil.FOLLOW_SYSTEM -> isSystemInDarkTheme()
+        ThemePrefUtil.AMOLED,
+        ThemePrefUtil.DARK -> true
+        ThemePrefUtil.LIGHT -> false
+        else -> {
+            Log.w(TAG, "isDarkThemeMode: Unknown theme mode $themeMode")
+            false
+        }
+    }
+}
+
+fun customEasterEggColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean = false,
+): ColorScheme {
+    val colorScheme = dynamicColorScheme(seedColor = seedColor, isDark = isDark)
+    return if (isAmoled) {
+        colorScheme.toAmoled()
+    } else {
+        colorScheme
+    }
+}
+
+@Composable
+fun rememberEasterEggColorScheme(
+    themeMode: Int,
+    colorSource: Int,
+    seedColor: Color,
+): ColorScheme {
+    val isDark = isDarkThemeMode(themeMode)
+    val context: Context = LocalContext.current
+    val wallpaperSeedColor = if (
+        colorSource == ColorSourcePrefUtil.SOURCE_DYNAMIC &&
+        !ColorSourcePrefUtil.isDynamicColorSupported()
+    ) {
+        // The wallpaper tonal palette is initialized at app startup on pre-S devices and
+        // feeds both this theme and the egg system colors, see WallpaperTonalColors.
+        rememberWallpaperSeedColor(defaultColor = defaultSeedColor)
+    } else defaultSeedColor
+    return remember(themeMode, isDark, colorSource, seedColor, wallpaperSeedColor) {
+        val isAmoled = themeMode == ThemePrefUtil.AMOLED
+        when (colorSource) {
+            ColorSourcePrefUtil.SOURCE_DEFAULT -> {
+                customEasterEggColorScheme(
+                    seedColor = defaultSeedColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                )
+            }
+            ColorSourcePrefUtil.SOURCE_CUSTOM -> {
+                customEasterEggColorScheme(
+                    seedColor = seedColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                )
+            }
+            ColorSourcePrefUtil.SOURCE_DYNAMIC -> {
+                if (ColorSourcePrefUtil.isDynamicColorSupported()) {
+                    val colorScheme = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                    if (isAmoled) colorScheme.toAmoled() else colorScheme
+                } else {
+                    customEasterEggColorScheme(
+                        seedColor = wallpaperSeedColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                    )
+                }
+            }
+            else -> {
+                Log.w(TAG, "rememberEasterEggColorScheme: Unknown color source $colorSource")
+                customEasterEggColorScheme(
+                    seedColor = defaultSeedColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                )
+            }
+        }
+    }
+}
 
 fun ColorScheme.toAmoled(): ColorScheme {
-    fun Color.darken(fraction: Float = 0.5f): Color =
-        Color(toArgb().blend(Color.Black.toArgb(), fraction))
+    fun Color.darken(fraction: Float = 0.5f): Color {
+        val inverseRatio = 1f - fraction
+        return copy(
+            alpha = alpha * inverseRatio + fraction,
+            red = red * inverseRatio,
+            green = green * inverseRatio,
+            blue = blue * inverseRatio,
+        )
+    }
     return copy(
         primary = primary.darken(0.3f),
         onPrimary = onPrimary.darken(0.3f),
@@ -49,120 +139,52 @@ fun ColorScheme.toAmoled(): ColorScheme {
         inverseSurface = inverseSurface.darken(),
         inverseOnSurface = inverseOnSurface.darken(0.2f),
         outline = outline.darken(0.2f),
-        outlineVariant = outlineVariant.darken(0.2f)
+        outlineVariant = outlineVariant.darken(0.2f),
     )
 }
 
-private val lightScheme = lightColorScheme(
-    primary = primaryLight,
-    onPrimary = onPrimaryLight,
-    primaryContainer = primaryContainerLight,
-    onPrimaryContainer = onPrimaryContainerLight,
-    secondary = secondaryLight,
-    onSecondary = onSecondaryLight,
-    secondaryContainer = secondaryContainerLight,
-    onSecondaryContainer = onSecondaryContainerLight,
-    tertiary = tertiaryLight,
-    onTertiary = onTertiaryLight,
-    tertiaryContainer = tertiaryContainerLight,
-    onTertiaryContainer = onTertiaryContainerLight,
-    error = errorLight,
-    onError = onErrorLight,
-    errorContainer = errorContainerLight,
-    onErrorContainer = onErrorContainerLight,
-    background = backgroundLight,
-    onBackground = onBackgroundLight,
-    surface = surfaceLight,
-    onSurface = onSurfaceLight,
-    surfaceVariant = surfaceVariantLight,
-    onSurfaceVariant = onSurfaceVariantLight,
-    outline = outlineLight,
-    outlineVariant = outlineVariantLight,
-    scrim = scrimLight,
-    inverseSurface = inverseSurfaceLight,
-    inverseOnSurface = inverseOnSurfaceLight,
-    inversePrimary = inversePrimaryLight,
-    surfaceDim = surfaceDimLight,
-    surfaceBright = surfaceBrightLight,
-    surfaceContainerLowest = surfaceContainerLowestLight,
-    surfaceContainerLow = surfaceContainerLowLight,
-    surfaceContainer = surfaceContainerLight,
-    surfaceContainerHigh = surfaceContainerHighLight,
-    surfaceContainerHighest = surfaceContainerHighestLight,
-)
-
-private val darkScheme = darkColorScheme(
-    primary = primaryDark,
-    onPrimary = onPrimaryDark,
-    primaryContainer = primaryContainerDark,
-    onPrimaryContainer = onPrimaryContainerDark,
-    secondary = secondaryDark,
-    onSecondary = onSecondaryDark,
-    secondaryContainer = secondaryContainerDark,
-    onSecondaryContainer = onSecondaryContainerDark,
-    tertiary = tertiaryDark,
-    onTertiary = onTertiaryDark,
-    tertiaryContainer = tertiaryContainerDark,
-    onTertiaryContainer = onTertiaryContainerDark,
-    error = errorDark,
-    onError = onErrorDark,
-    errorContainer = errorContainerDark,
-    onErrorContainer = onErrorContainerDark,
-    background = backgroundDark,
-    onBackground = onBackgroundDark,
-    surface = surfaceDark,
-    onSurface = onSurfaceDark,
-    surfaceVariant = surfaceVariantDark,
-    onSurfaceVariant = onSurfaceVariantDark,
-    outline = outlineDark,
-    outlineVariant = outlineVariantDark,
-    scrim = scrimDark,
-    inverseSurface = inverseSurfaceDark,
-    inverseOnSurface = inverseOnSurfaceDark,
-    inversePrimary = inversePrimaryDark,
-    surfaceDim = surfaceDimDark,
-    surfaceBright = surfaceBrightDark,
-    surfaceContainerLowest = surfaceContainerLowestDark,
-    surfaceContainerLow = surfaceContainerLowDark,
-    surfaceContainer = surfaceContainerDark,
-    surfaceContainerHigh = surfaceContainerHighDark,
-    surfaceContainerHighest = surfaceContainerHighestDark,
-)
-
-var themeMode by mutableIntStateOf(ThemePrefUtil.getThemeModeValue(globalContext))
-var isDynamicColorEnable by mutableStateOf(DynamicColorPrefUtil.isDynamicColorEnable(globalContext))
-
-var currentColorScheme: ColorScheme = lightScheme
-    private set
+@Composable
+fun EasterEggsTheme(
+    content: @Composable () -> Unit
+) {
+    ProvideAppSettingsState {
+        val currentThemeMode by ThemePrefUtil.rememberThemeModeState()
+        val currentSource by ColorSourcePrefUtil.rememberColorSourceState()
+        val currentSeedColor by ColorSourcePrefUtil.rememberSeedColorState()
+        EasterEggsTheme(
+            themeMode = currentThemeMode,
+            colorSource = currentSource,
+            seedColor = currentSeedColor,
+            content = content,
+        )
+    }
+}
 
 @Composable
 fun EasterEggsTheme(
-    theme: Int = themeMode,
-    dynamicColor: Boolean = isDynamicColorEnable,
-    content: @Composable () -> Unit
+    themeMode: Int,
+    colorSource: Int,
+    seedColor: Color,
+    syncSystemColors: Boolean = true,
+    content: @Composable () -> Unit,
 ) {
-    var nightModeValue = theme
-    if (nightModeValue == ThemePrefUtil.FOLLOW_SYSTEM) {
-        nightModeValue = if (isSystemInDarkTheme()) ThemePrefUtil.DARK else ThemePrefUtil.LIGHT
+    val rawColors = rememberEasterEggColorScheme(themeMode, colorSource, seedColor)
+    val baseContext = LocalContext.current
+    val isInspectionMode = LocalInspectionMode.current
+    // Sync during composition (not LaunchedEffect) so downstream composables reload XML
+    // drawables against the updated ResourcesLoader palette in the same frame; return
+    // rawColors to satisfy RememberReturnType.
+    val colors = remember(baseContext, rawColors, syncSystemColors, isInspectionMode) {
+        if (!isInspectionMode && syncSystemColors) {
+            SystemTonalColors.syncWithSettings(baseContext)
+        }
+        rawColors
     }
 
-    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dynamicColor) {
-        val context: Context = LocalContext.current
-        when (nightModeValue) {
-            ThemePrefUtil.AMOLED -> dynamicDarkColorScheme(context).toAmoled()
-            ThemePrefUtil.DARK -> dynamicDarkColorScheme(context)
-            else -> dynamicLightColorScheme(context)
-        }
-    } else {
-        when (nightModeValue) {
-            ThemePrefUtil.AMOLED -> darkScheme.toAmoled()
-            ThemePrefUtil.DARK -> darkScheme
-            else -> lightScheme
-        }
+    ProvideAppSettingsState {
+        MaterialTheme(
+            colorScheme = colors,
+            content = content,
+        )
     }
-    currentColorScheme = colors
-    MaterialTheme(
-        colorScheme = colors,
-        content = content
-    )
 }

@@ -3,68 +3,88 @@ package com.dede.android_eggs.crash
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import android.util.Log
-import androidx.core.content.IntentCompat
-import java.io.Serializable
+import com.dede.android_eggs.crash.Utilities.getCrashTitle
+import com.dede.android_eggs.crash.Utilities.getStackTraceString
 import kotlin.system.exitProcess
+import androidx.startup.Initializer as AndroidxInitializer
 
-class GlobalExceptionHandler private constructor(
+private class GlobalExceptionHandler private constructor(
     private val applicationContext: Context,
     private val activityToBeLaunched: Class<out Activity>,
     private val defaultHandler: Thread.UncaughtExceptionHandler?,
 ) : Thread.UncaughtExceptionHandler {
 
     override fun uncaughtException(t: Thread, e: Throwable) {
+        if (e.isIgnoredException()) {
+            Log.e(TAG, "Ignored system exception on ${t.name}:\n${e.getStackTraceString()}")
+            // A dead main looper leaves the process unusable, any other thread just dies
+            // and the app keeps running.
+            if (t == Looper.getMainLooper().thread) {
+                exitProcess(-1)
+            }
+            return
+        }
+
+        val title = e.getCrashTitle()
+        val details = Utilities.getCrashDetails(t, e)
+
+        Utilities.tryPostCrashNotification(applicationContext, title, details)
+
         runCatching {
-            Log.e(this.toString(), e.stackTraceToString())
-            applicationContext.launchCrashActivity(activityToBeLaunched, e)
+            val stackTraceMsg = e.getStackTraceString()
+            Log.e(this.toString(), stackTraceMsg)
+
+            applicationContext.launchCrashActivity(
+                activityToBeLaunched, title, details
+            )
             exitProcess(-1)
         }.getOrElse {
             defaultHandler?.uncaughtException(t, e)
         }
     }
 
-    private fun Context.launchCrashActivity(activity: Class<out Activity>, e: Throwable) {
+    private fun Context.launchCrashActivity(
+        activity: Class<out Activity>,
+        title: String,
+        details: String,
+    ) {
         val crashedIntent = Intent(applicationContext, activity)
-            .putExtra(INTENT_DATA_NAME, e as Serializable)
+            .putExtra(Utilities.EXTRA_CRASH_TITLE, title)
+            .putExtra(Utilities.EXTRA_CRASH_DETAILS, details)
             .addFlags(DEF_INTENT_FLAGS)
         applicationContext.startActivity(crashedIntent)
     }
 
-    class Initializer : androidx.startup.Initializer<Unit> {
+    class Initializer : AndroidxInitializer<Unit> {
 
         override fun create(context: Context) {
             initialize(context)
         }
 
-        override fun dependencies(): List<Class<out androidx.startup.Initializer<*>>> = emptyList()
+        override fun dependencies(): List<Class<out AndroidxInitializer<*>>> = emptyList()
     }
 
     companion object {
 
-        private const val INTENT_DATA_NAME = "extra_throwable"
+        private const val TAG = "GlobalExceptionHandler"
+
         private const val DEF_INTENT_FLAGS = Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TASK
 
-        fun getUncaughtException(intent: Intent): Throwable? {
-            return IntentCompat.getSerializableExtra(
-                intent, INTENT_DATA_NAME, Throwable::class.java
-            )
-        }
-
-        fun testCrash() {
-            throw IllegalStateException("Test Crash!")
-        }
-
         fun initialize(
             applicationContext: Context,
             activityToBeLaunched: Class<out Activity> = CrashActivity::class.java,
-        ) = Thread.setDefaultUncaughtExceptionHandler(
-            GlobalExceptionHandler(
-                applicationContext, activityToBeLaunched,
-                Thread.getDefaultUncaughtExceptionHandler(),
+        ) {
+            Thread.setDefaultUncaughtExceptionHandler(
+                GlobalExceptionHandler(
+                    applicationContext, activityToBeLaunched,
+                    Thread.getDefaultUncaughtExceptionHandler(),
+                )
             )
-        )
+            Utilities.saveVcsRevision(applicationContext)
+        }
     }
 }

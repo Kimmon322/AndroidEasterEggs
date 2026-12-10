@@ -1,261 +1,275 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
 package com.android_next.egg
 
 import android.content.Context
-import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.dede.android_eggs.util.CustomTabsBrowser
+import com.android_next.egg.schedule.AndroidScheduleArtist
+import com.dede.android_eggs.alterable_adaptive_icon.AlterableAdaptiveIcon
+import com.dede.android_eggs.composable.ScrollableModalBottomSheet
+import com.dede.android_eggs.icon_shape.IconShapePrefUtil
+import com.dede.android_eggs.navigation.OverlayContentProvider
+import com.dede.android_eggs.navigation.OverlayRoute
+import com.dede.basic.isAdaptiveIconDrawable
 import com.dede.basic.requireDrawable
+import com.dede.basic.withBackground
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.launch
-import java.util.Calendar
-import kotlin.math.floor
-import kotlin.math.min
+import java.time.LocalDate
 
-internal var androidNextDialogVisible by mutableStateOf(false)
+object AndroidNextTimelineRoute : OverlayRoute
 
-@Composable
-fun AndroidNextTimelineDialog(
-    @DrawableRes logoRes: Int = R.drawable.ic_android_16_logo,
-    @StringRes titleRes: Int = R.string.nickname_android_next
-) {
-    if (!androidNextDialogVisible) {
-        return
-    }
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = {
-            androidNextDialogVisible = false
-        },
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Image(
-                    painter = rememberDrawablePainter(context.requireDrawable(logoRes)),
-                    contentDescription = stringResource(titleRes),
-                    modifier = Modifier.size(36.dp)
-                )
-                Text(
-                    text = stringResource(id = titleRes),
-                    modifier = Modifier.padding(start = 10.dp)
-                )
-            }
-        },
-        text = {
-            Column {
-                Text(
-                    text = getTimelineMessage(context),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(id = R.string.label_timeline_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                AndroidReleaseTimeline()
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                androidNextDialogVisible = false
-                CustomTabsBrowser.launchUrl(context, R.string.url_android_releases)
-            }) {
-                Text(text = stringResource(id = R.string.label_timeline_releases))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { androidNextDialogVisible = false }) {
-                Text(text = stringResource(id = android.R.string.cancel))
-            }
-        },
-    )
-}
+@Module
+@InstallIn(SingletonComponent::class)
+object AndroidNextOverlayProvider : OverlayContentProvider {
 
+    override val route: OverlayRoute = AndroidNextTimelineRoute
 
-@Composable
-@Preview(showBackground = true)
-private fun AndroidReleaseTimeline() {
-    val nowDate = Calendar.getInstance().setDateZero()
-    val releaseDate = remember { getReleaseDate() }
+    @Provides
+    @IntoSet
+    fun provide(): OverlayContentProvider = this
 
-    val offsetXIndex = remember(nowDate, releaseDate) {
-        val diffMonth = getDateDiffMonth(start = nowDate, end = releaseDate)
-        if (diffMonth <= 0) {
-            6 // Final release
-        } else if (diffMonth > MONTH_CYCLE) {
-            // No preview
-            -1
-        } else {
-            // Preview
-            MONTH_CYCLE - diffMonth - 1
-        }
-    }
-    val isFinalRelease = offsetXIndex == (MONTH_CYCLE - 1)
-
-    val scrollState = rememberScrollState()
-    if (offsetXIndex != -1) {
-        LaunchedEffect(offsetXIndex, isFinalRelease) {
-            val value = if (isFinalRelease) {
-                scrollState.maxValue
-            } else {
-                scrollState.maxValue / MONTH_CYCLE * offsetXIndex
-            }
-            launch {
-                scrollState.animateScrollTo(value)
-            }
-        }
-    }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        val context = LocalContext.current
-        val configuration = LocalConfiguration.current
-
-        val isNightMode = remember(configuration, context.resources) { isSystemNightMode(context) }
-        val timelineMonths = remember(configuration) { getReleaseCycleMonths(context) }
-        if (timelineMonths.size != monthExtras.size) {
-            throw IllegalArgumentException("Timeline months cycle != %d".format(MONTH_CYCLE))
-        }
-        val textMeasurer = rememberTextMeasurer(cacheSize = timelineMonths.size + labelExtras.size)
-        Image(
-            painter = painterResource(id = R.drawable.timeline_bg),
-            contentDescription = null,
-            modifier = Modifier
-                .horizontalScroll(scrollState)
-                .height(160.dp)
-                .aspectRatio(789f / 180)
-                .drawWithCache {
-                    onDrawWithContent {
-                        for (extra in labelExtras) {
-                            val offsetX = size.width * extra.offsetXPercent
-                            val rangeX = size.width * extra.rangeXPercent
-                            val offsetY = size.height * extra.offsetYPercent
-                            val textLayout = textMeasurer.measure(
-                                text = context.getString(extra.labelRes),
-                                style = TextStyle(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.SansSerif,
-                                ),
-                                constraints = Constraints(
-                                    maxWidth = floor(rangeX - offsetX).toInt(),
-                                )
-                            )
-                            drawText(
-                                textLayoutResult = textLayout,
-                                color = extra.color,
-                                topLeft = Offset(x = offsetX, y = offsetY),
-                            )
-                        }
-
-                        for ((index, month) in timelineMonths.withIndex()) {
-                            val isLastMonth = index == timelineMonths.size - 1
-                            val isSelected = index == offsetXIndex
-
-                            val extra = monthExtras[index]
-                            val colors = if (isNightMode) extra.nightColors else extra.colors
-
-                            val textLayout = textMeasurer.measure(
-                                text = month,
-                                style = TextStyle(
-                                    fontSize = 14.sp,
-                                    fontWeight = if (isSelected || isLastMonth) FontWeight.Bold else FontWeight.Medium,
-                                    fontFamily = FontFamily.SansSerif,
-                                ),
-                            )
-
-                            val offsetX = size.width * extra.offsetXPercent
-                            val offsetY = size.height * extra.offsetYPercent
-
-                            if (isSelected) {
-                                val rectSize = Size(
-                                    width = textLayout.size.width + textLayout.size.height * 1.3f,
-                                    height = textLayout.size.height * 1.6f
-                                )
-                                val radius = min(rectSize.height, rectSize.width) / 2f
-                                drawRoundRect(
-                                    color = colors.shapeColor,
-                                    topLeft = Offset(
-                                        x = offsetX - rectSize.width / 2f,
-                                        y = offsetY - rectSize.height / 2f
-                                    ),
-                                    size = rectSize,
-                                    cornerRadius = CornerRadius(radius, radius)
-                                )
-                            }
-
-                            drawText(
-                                textLayoutResult = textLayout,
-                                color = if (isSelected) colors.selectedTextColor else colors.textColor,
-                                topLeft = Offset(
-                                    // text align center
-                                    x = offsetX - textLayout.size.width / 2f,
-                                    y = offsetY - textLayout.size.height / 2f,
-                                ),
-                            )
-                        }
-
-                        drawContent()
-                    }
-                }
+    @Composable
+    override fun Content(onDismiss: () -> Unit) {
+        AndroidNextTimelineDialog(
+            logoRes = R.drawable.android_18_platlogo,
+            onDismiss = onDismiss
         )
     }
 }
 
-private fun getTimelineMessage(context: Context): String {
-    val nowDate = Calendar.getInstance().setDateZero()
-    val releaseDate = getReleaseDate()
-    return if (nowDate.after(releaseDate)) {
-        context.getString(R.string.summary_android_release_pushed)
-    } else {
-        context.getString(R.string.summary_android_waiting)
+@Composable
+fun AndroidNextTimelineDialog(
+    @DrawableRes logoRes: Int = R.drawable.ic_droid_logo,
+    @StringRes titleRes: Int = R.string.nickname_android_next,
+    onDismiss: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val androidReleasesUrl = stringResource(R.string.url_android_releases)
+    val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val paddingValues = WindowInsets.safeDrawing.asPaddingValues()
+    val released = remember { isReleased() }
+    val statusMessage = remember(context, released) {
+        getTimelineMessage(context, released)
+    }
+
+    ScrollableModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        scrollState = scrollState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(state = scrollState)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 12.dp + paddingValues.calculateBottomPadding()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val isAdaptiveIcon = remember(logoRes) { context.isAdaptiveIconDrawable(logoRes) }
+                val iconShape = IconShapePrefUtil.getIconShape()
+                if (isAdaptiveIcon) {
+                    AlterableAdaptiveIcon(
+                        modifier = Modifier.size(42.dp),
+                        clipShape = iconShape,
+                        res = logoRes,
+                    )
+                } else {
+                    val colorScheme = MaterialTheme.colorScheme
+                    val drawable = remember(logoRes, context, colorScheme) {
+                        context.requireDrawable(logoRes)
+                    }
+                    val withBackground = remember(logoRes) { context.withBackground(logoRes) }
+                    val logoModifier = if (withBackground) {
+                        Modifier
+                            .size(42.dp)
+                            .clip(iconShape)
+                    } else {
+                        Modifier.size(42.dp)
+                    }
+                    Image(
+                        painter = rememberDrawablePainter(drawable),
+                        contentDescription = null,
+                        modifier = logoModifier,
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(id = titleRes),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Android ${AndroidNextEasterEgg.VERSION.versionName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TimelineStatusChip(
+                            isReleased = released,
+                            label = statusMessage,
+                        )
+                    }
+                }
+            }
+
+            AndroidScheduleArtist(
+                betaReleaseMonth = AndroidNextEasterEgg.BETA_RELEASE_MONTH,
+                platformStabilityMonth = AndroidNextEasterEgg.PLATFORM_STABILITY_MONTH,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                }) {
+                    Text(text = stringResource(id = android.R.string.cancel))
+                }
+                TextButton(onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                    uriHandler.openUri(androidReleasesUrl)
+                }) {
+                    Text(text = stringResource(id = R.string.label_timeline_releases))
+                }
+            }
+        }
     }
 }
 
-private fun isSystemNightMode(context: Context): Boolean {
-    return (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
+/**
+ * Compact status pill indicating whether the target Android version has shipped yet.
+ */
+@Composable
+private fun TimelineStatusChip(
+    isReleased: Boolean,
+    label: String,
+) {
+    val containerColor = if (isReleased) {
+        Color(0x1A_2E9B49)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val borderColor = if (isReleased) {
+        Color(0x4D_2E9B49)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    }
+    val dotColor = if (isReleased) {
+        Color(0xFF_2E9B49)
+    } else {
+        Color(0xFF_3B78EF)
+    }
+    val textColor = if (isReleased) {
+        Color(0xFF_2E9B49)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        border = BorderStroke(width = 0.5.dp, color = borderColor),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .background(color = dotColor, shape = CircleShape),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun isReleased(): Boolean {
+    return LocalDate.now().isAfter(getReleaseDate())
+}
+
+private fun getTimelineMessage(context: Context, released: Boolean): String {
+    return if (released) {
+        context.getString(R.string.status_android_released)
+    } else {
+        context.getString(R.string.summary_android_waiting)
+    }
 }

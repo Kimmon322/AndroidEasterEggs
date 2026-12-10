@@ -1,59 +1,40 @@
+@file:Suppress("UnstableApiUsage", "AvoidDuplicateDependencies")
+
+import com.android.build.api.variant.HostTestBuilder
+import com.dede.android_eggs.dls.marketImplementation
+
 plugins {
-    id("easter.egg.app")
+    id("easter.eggs.app")
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.aboutlibraries)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
     namespace = "com.dede.android_eggs"
 
-    defaultConfig {
-        applicationId = "com.dede.android_eggs"
-        versionCode = 58
-        versionName = "3.4.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        resourceConfigurations += listOf(
-            "zh", "zh-rTW",
-            "ru", "uk-rUA",
+    androidResources {
+        localeFilters += listOf(
+            "zh", "zh-rTW", "ru", "uk-rUA",
             "en", "it", "de", "fr", "nl-rNL", "hu-rHU",
             "es", "pt", "pt-rBR", "pl-rPL", "tr-rTR", "fi-rFI",
-            "in-rID", "hr-rHR", /*"la-rLA", */"el-rGR", "no-rNO",
+            "in-rID", "hr-rHR", "la-rLA", "el-rGR", "no-rNO",
             "ja-rJP", "ko-rKR", "vi-rVN", "th-rTH", "fil-rPH", "lo-rLA",
             "ar-rSA", "cs-rCZ", "ta-rIN", "ro-rRO", "sv-rSE", "my-rMM",
+            "bn-rBD", "sq", "bg-rBG", "fa",
         )
+    }
 
-        setProperty("archivesBaseName", "easter_eggs_${versionName}_${versionCode}")
+    defaultConfig {
+        applicationId = "com.dede.android_eggs"
+        versionCode = 85
+        versionName = "5.8.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        base.archivesName.set("easter_eggs_${versionName}_${versionCode}")
 
         // Language configuration only
-        buildConfigField("int", "LANGUAGE_RES", resourceConfigurations.size.toString())
-    }
-
-    signingConfigs {
-        if (keyprops.isEmpty) return@signingConfigs
-        create("release") {
-            keyAlias = keyprops.getProperty("keyAlias")
-            keyPassword = keyprops.getProperty("keyPassword")
-            storeFile = file(keyprops.getProperty("storeFile"))
-            storePassword = keyprops.getProperty("storePassword")
-            enableV3Signing = true
-            enableV4Signing = true
-        }
-    }
-
-    buildTypes {
-        val config = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-        debug {
-            signingConfig = config
-            // vcsInfo.include = true
-        }
-        release {
-            isShrinkResources = true
-            isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-            signingConfig = config
-        }
+        buildConfigField("int", "LANGUAGE_RES", androidResources.localeFilters.size.toString())
     }
 
     flavorDimensions += listOf("app", "track")
@@ -66,51 +47,56 @@ android {
             dimension = "app"
         }
 
-        create("alpha") {
-            dimension = "track"
-            versionNameSuffix = "-alpha"
-        }
         create("beta") {
             dimension = "track"
-            versionNameSuffix = "-beta01"
+            versionNameSuffix = "-beta"
         }
         create("product") {
             dimension = "track"
         }
     }
 
-    androidComponents {
-        beforeVariants { variantBuilder ->
-            if (variantBuilder.productFlavors.containsAll(
-                    listOf("app" to "market", "track" to "alpha")
-                )
-            ) {
-                variantBuilder.enable = false
+    with(androidComponents) {
+        onVariants(selector().withBuildType("release")) { variant ->
+            with(variant.packaging.resources.excludes) {
+                // Keep compose ui version for layout inspector on debug
+                // https://issuetracker.google.com/issues/246355403
+                add("META-INF/*.version")
             }
         }
-    }
 
-    packaging {
-        resources.excludes += listOf(
-            "META-INF/*.version",
-            "META-INF/NOTICE.*",
-            "META-INF/LICENSE",
-            "META-INF/**/LICENSE.txt",
-            "kotlin/**.kotlin_builtins",
-            "DebugProbesKt.bin",
-            "*.properties"
-        )
-    }
+        beforeVariants(
+            selector().withFlavor("app", "market")
+        ) { variantBuilder ->
+            val track = variantBuilder.productFlavors[1].second
+            // Enable product only for market build
+            variantBuilder.enable = track == "product"
+        }
 
-    dependenciesInfo {
-        // https://developer.android.com/build/dependencies#dependency-info-play
-        // Disables dependency metadata when building APKs.
-        includeInApk = false
+        // The Baseline Profile plugin turns unit tests off on its nonMinified/benchmark variants,
+        // but AGP 9.5's Compose Preview task requires them on every variant. Registered after
+        // the plugin's own callback so that this one wins.
+        beforeVariants { variantBuilder ->
+            variantBuilder.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+        }
     }
 
 }
 
+baselineProfile {
+    // The rules are class/method based, so one profile in src/main/generated/baselineProfiles
+    // serves every flavor; without this each variant gets its own copy in src/<variant>/.
+    mergeIntoMain = true
+    warnings {
+        // The disabled market + beta variants are intentional, see beforeVariants above.
+        disabledVariants = false
+    }
+}
+
 dependencies {
+    ksp(libs.kotlin.metadata.jvm)
+    implementation(libs.androidx.appfunctions)
+    ksp(libs.androidx.appfunctions.compiler)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity)
@@ -118,40 +104,66 @@ dependencies {
     implementation(libs.androidx.viewmodel)
     implementation(libs.androidx.livedata)
     implementation(libs.androidx.startup)
-
+    implementation(libs.androidx.splashscreen)
+    implementation(libs.androidx.dynamicanimation)
     implementation(libs.androidx.compose.activity)
     implementation(libs.androidx.compose.lifecycle)
     implementation(libs.androidx.compose.viewmodel)
+    implementation(libs.androidx.compose.hilt.viewmodel)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.androidx.navigationevent.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.livedata)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
-    implementation(libs.androidx.compose.constraintlayout)
-    implementation(libs.accompanist.drawablepainter)
+    implementation(libs.google.accompanist.drawablepainter)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.dionsegijn.konfetti)
     implementation(libs.squareup.okio)
-    implementation(libs.free.reflection)
-    implementation(libs.blurhash.android)
+    implementation(libs.blurhash)
+    implementation(libs.squircle.shape)
+    implementation(libs.haze.blur)
+    implementation(libs.material.kolor.utilities)
     debugImplementation(libs.squareup.leakcanary)
+    implementation(libs.ktor.core)
+    implementation(libs.ktor.android)
+    implementation(libs.ktor.content.negotiation)
+    implementation(libs.ktor.logging)
+    implementation(libs.ktor.json)
 
+    implementation(project(":core:local-provider"))
+    implementation(project(":core:navigation"))
     implementation(project(":core:theme"))
-    implementation(project(":core:settings"))
+    implementation(project(":core:icons"))
+    implementation(project(":core:icon-shape"))
+    implementation(project(":core:color-picker"))
+    implementation(project(":core:settings-state"))
+    implementation(project(":core:settings-ui"))
+    implementation(project(":core:composable"))
     implementation(project(":core:shortcut"))
+    implementation(project(":core:egg-stats"))
     implementation(project(":core:activity-actions"))
     implementation(project(":core:resources"))
     implementation(project(":core:alterable-adaptive-icon"))
     implementation(project(":core:custom-tab-browser"))
+    implementation(project(":core:system-colors"))
+    implementation(project(":core:provider"))
 
-    implementation(project(":feature:widget"))
+    implementation(project(":feature:cat-editor"))
+    implementation(project(":feature:analog-clock-widget"))
+    implementation(project(":feature:neko-controls-widget"))
     implementation(project(":feature:crash"))
-    implementation(project(":feature:embedding-splits"))
+    implementation(project(":feature:libraries-info"))
+    implementation(project(":feature:my-eggs"))
 
     implementation(project(":eggs:RocketLauncher"))
-    implementation(project(":eggs:AndroidNext"))
+    implementation(project(":eggs:CinnamonBun"))
+    implementation(project(":eggs:Baklava"))
     implementation(project(":eggs:VanillaIceCream"))
     implementation(project(":eggs:UpsideDownCake"))
     implementation(project(":eggs:Tiramisu"))
@@ -170,12 +182,15 @@ dependencies {
     implementation(project(":eggs:Gingerbread"))
     implementation(project(":eggs:Base"))
 
-    marketImplementation(libs.google.play.services)
     marketImplementation(libs.google.play.review)
+    marketImplementation(libs.google.play.update)
+
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
-    androidTestImplementation(libs.nanohttpd)
     androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.nanohttpd)
     androidTestImplementation(libs.bundles.android.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

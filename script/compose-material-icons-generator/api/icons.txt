@@ -1,1 +1,5 @@
+Outlined.Beta
+Rounded.BookmarkAddOutline
+Rounded.Cat
+Rounded.SettingsOutline
 Rounded.Shapes

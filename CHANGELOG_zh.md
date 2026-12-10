@@ -1,8 +1,225 @@
 # 更新日志
 
-### v3.4.0
+### v5.8.1 (2026-12-08)
 
+- 为 FOSS 检查更新弹窗添加轻量化 Markdown 渲染支持
+- 优化 Android 18 时间线弹窗，新增轨道动效、点击节点查看阶段说明、版本状态标签及横屏适配
+- 修复 FOSS 检查更新弹窗长日志无法垂直滚动的问题并限制最大高度
+- FOSS 更新下载链接改为使用系统浏览器打开
+- 修复 Android 18 时间线弹窗中 Logo 边缘被裁切的问题
+
+### v5.8.0 (2026-12-08)
+
+- 添加 Android 18 (Daifuku) 时间线
+- 添加自定义彩蛋，支持图标、动效与背景样式 [#1012](https://github.com/hushenghao/AndroidEasterEggs/issues/1012)
+- 猫咪编辑器新增图鉴，支持搜索 Neko 与收藏猫咪 [#1057](https://github.com/hushenghao/AndroidEasterEggs/issues/1057)
+- 为 Jelly Bean 彩蛋添加 Material You 配色
+- 颜色选择器支持输入 HEX 颜色值 [#1053](https://github.com/hushenghao/AndroidEasterEggs/issues/1053)
+- 修复彩蛋颜色未跟随应用颜色来源的问题
+- 修复预览版与 Beta 版彩蛋缺失发布日期的问题
+- 修复快照视图小尺寸下失真与重叠的问题
+- 主题色选择器改为仅选色相
+- 优化隐私政策同意流程与权限管理 [#1058](https://github.com/hushenghao/AndroidEasterEggs/issues/1058)
+
+### v5.7.0 (2026-11-24)
+
+- 添加 Android App Functions 支持(Android 16+)
+- 添加 GitHub Pages
+- 添加彩蛋游玩统计
+- 添加高亮彩蛋数量滑块
+- 首页彩蛋卡片添加柔和的 Logo 背景
+- 优化应用启动速度（基线配置文件）
+- 修复 QPR 版本 API 级别区间显示（如 36–36.1），支持 Android 17.2
+- 时钟与日期处理迁移到 java.time（核心库脱糖）
+- 补全所有语言的翻译
+- 升级项目依赖项
+
+### v5.6.0 (2026-10-20)
+
+- 数据备份与恢复添加「恢复默认设置」选项
+- 首页设置抽屉大屏适配
+- 快照预览使用全屏模糊背景
+- 首页搜索栏添加语音搜索
+- 搜索彩蛋支持乱序关键词
+- 优化 Play 商店评价弹窗的弹出时机
+- F-Droid 版新增 GitHub Star 引导弹窗
+- 修复预览版彩蛋 API 级别显示错误问题
+- 升级最小支持版本到 Android 7.0
+- 颜色选择器换用方形色域并添加预设色卡
+- 升级项目依赖项
+
+### v5.5.0 (2026-09-08)
+
+- 获取壁纸颜色用于不支持动态取色的设备
+- 首页设置抽屉大屏适配
+- Cat Editor 添加打印功能
+- 修复 Cat Editor 收藏记录崩溃问题 [#688](https://github.com/hushenghao/AndroidEasterEggs/issues/688)
+- Android 17 Landroid 同步上游 AOSP 文案词库
+- Android 12下使用静态的splash图标来避免动画卡顿
+- 同步应用内夜间模式到系统，Android 12+ 的splash背景跟随主题设置
+- 代码清理和重构
+
+### v5.4.0 (2026-08-04)
+
+- Cat Editor 添加阴影/发光效果
+- Base 彩蛋支持添加快捷方式
+- Neko controls widget 使用系统颜色
+- 更新 图片形状 排序
+- 合并实验性通道和 Beta 通道，移除实验性版本入口
+- 移除版本更新检查按钮的缩放动画
+- 代码清理和重构
+
+### v5.3.0 (2026-07-15)
+
+- 新增自定义种子主题色生成
+- 添加更多启动动画
+- 新增数据备份与恢复功能
+- 修复 landroid 自动驾驶退出后视角缩放未恢复的问题 [#913](https://github.com/hushenghao/AndroidEasterEggs/issues/913)
+
+### v5.2.0 (2026-07-01)
+
+- 添加 Android base 版本彩蛋 [#879](https://github.com/hushenghao/AndroidEasterEggs/issues/879)
+- 修复 MIUI 黑色主题 [#898](https://github.com/hushenghao/AndroidEasterEggs/issues/898) [#899](https://github.com/hushenghao/AndroidEasterEggs/issues/899)
+- 修复已知问题
+
+### v5.1.0 (2026-06-26)
+
+- 修复 Android 17 "In Space" 通知在退出游戏后不消失的问题 [#883](https://github.com/hushenghao/AndroidEasterEggs/issues/883)
+- 修复已知问题
+
+### v5.0.0 (2026-06-17)
+
+- 同步 Android 17 彩蛋 [#791](https://github.com/hushenghao/AndroidEasterEggs/issues/791)
+- 修复已知问题
+
+### v4.5.1 (2026-05-07)
+
+- 新增应用图标切换功能 [#828](https://github.com/hushenghao/AndroidEasterEggs/issues/828)
+- 新增模拟时钟小部件表盘样式选择
+- Neko controls 小部件添加日间模式
+- 更新应用图标 [#826](https://github.com/hushenghao/AndroidEasterEggs/issues/826)
+- 更新启动动画图标
+- Android 16 Landroid 新增通知进度实时更新 [#829](https://github.com/hushenghao/AndroidEasterEggs/issues/829)
+- 修复已知问题
+
+### v4.5.0 (2026-04-20)
+
+- 新增 Android 17 Platlogo (反编译版本) 🎉🎉🎉[#822](https://github.com/hushenghao/AndroidEasterEggs/issues/822)
+- 新增 Neko Controls 小组件 [#804](https://github.com/hushenghao/AndroidEasterEggs/issues/804)
+- 新增 Android T beta 版彩蛋 [#805](https://github.com/hushenghao/AndroidEasterEggs/issues/805)
+- 新增 Android M 预览版彩蛋 [#790](https://github.com/hushenghao/AndroidEasterEggs/issues/790)
+- 新增 Android N 预览版彩蛋 [#809](https://github.com/hushenghao/AndroidEasterEggs/issues/809)
+- 新增 Android K 预览版彩蛋 [#801](https://github.com/hushenghao/AndroidEasterEggs/issues/801)
+- 新增保加利亚语翻译 [#814](https://github.com/hushenghao/AndroidEasterEggs/issues/814)
+- 模拟时钟小部件支持配置项
+- Easter Egg 条目添加侧滑引导
+- Cat Editor 添加缩放反馈
+- 修复搜索栏软件键盘不自动显示
+- 修复检查更新网络错误崩溃 [#797](https://github.com/hushenghao/AndroidEasterEggs/issues/797)
+- 修复已知问题
+
+### v4.4.4 (2026-03-24)
+
+- 新增更多图标形状
+- 新增 Android ICS 预览版彩蛋
+- 新增 Android Honeycomb 新的 Platlogo
+- 新增小部件显示
+- 修复已知问题
+- 升级项目依赖项
+- 更新翻译
+
+### v4.4.3 (2026-03-09)
+
+- 新增 Android 17 预览
+- 修复已知问题
+- 升级项目依赖项
+- 更新翻译
+
+### v4.4.2 (2026-02-24)
+
+- 修复 Quares 资源找不到异常
+- 优化 Cat 随机数生成算法
+- 升级项目依赖项
+- 修复已知问题
+- 更新翻译
+
+### v4.4.1 (2026-02-06)
+
+- 迁移到 Navigation3
+- 修复黑色模式重启后失效 [#739](https://github.com/hushenghao/AndroidEasterEggs/issues/739)
+- 更新翻译
+- 升级项目依赖项
+
+### v4.4.0 (2026-02-06)
+
+- 新增 Android L 预览版彩蛋 [#714](https://github.com/hushenghao/AndroidEasterEggs/issues/714)
+- 新增 Platlogo 快照预览
+- 新增 App 更新检查
+- 新增 图标形状
+- 时间线添加 Android logo
+- 优化 Cat Editor 选项面板
+- 修复时间线列表滚动手势冲突 [#654](https://github.com/hushenghao/AndroidEasterEggs/issues/654)
+- 升级最小支持版本到 Android 6.0
+- 更新翻译
+- 升级项目依赖项
+
+### v4.3.1 (2025-12-01)
+
+- Cat Editor 添加侧边栏
+- 删除依赖 FreeReflection
+- 修复 Cat Editor 数据库错误 [#688](https://github.com/hushenghao/AndroidEasterEggs/issues/688)
+- 更新翻译
+
+### v4.3.0 (2025-11-28)
+
+- 新增 Android 2.2 无彩蛋提示
+- 新增 Cat Editor 镜像模式，添加缩放控制
+- 更新翻译
+- 升级项目依赖项
+
+### v4.2.0 (2025-08-25)
+
+- 使用 Composable 波浪线
+- 修复 Landroid
+  着陆时进入行星内部 [#640](https://github.com/hushenghao/AndroidEasterEggs/issues/640)
+- 修复 Android 16 Landroid 状态栏颜色
+- 修复 Rocket Launcher 缩放进入动画
+- 移除 Telegram 群聊入口
+- 升级项目依赖项
+
+### v4.1.0 (2025-07-07)
+
+- SplashScreen 支持 Android 12 以下系统
+- 修复 Android Q
+  彩蛋文字“1”旋转动画 [#587](https://github.com/hushenghao/AndroidEasterEggs/issues/587)
+- 修复 Android 16 彩蛋在 Android 8.1
+  系统获取甜点代码崩溃 [#597](https://github.com/hushenghao/AndroidEasterEggs/issues/597)
+
+### v4.0.0 (2025-06-19)
+
+- 新增 Android 16 Easter Egg 🎉🎉🎉
+- 新增 Cat Editor 种子输入 [#545](https://github.com/hushenghao/AndroidEasterEggs/issues/545)
+- 新增 Cat Editor svg 导出
+- 新增 Cat Editor 收藏功能
+- 新增孟加拉语翻译，感谢 [@ChildishRifty7](https://github.com/childishrifty7) 的贡献
+- Rocket Launcher 添加图标集选择 [#554](https://github.com/hushenghao/AndroidEasterEggs/issues/554)
+- 添加 Cat Editor, Rocket Launcher
+  快捷方式 [#550](https://github.com/hushenghao/AndroidEasterEggs/issues/550)
+- Cat Editor 底部菜单栏优化
+- Cat Editor
+  问题修复 [#522](https://github.com/hushenghao/AndroidEasterEggs/issues/522) [#37138664](https://issuetracker.google.com/issues/37138664)
+- 修复 NekoLand 安全区域 [#566](https://github.com/hushenghao/AndroidEasterEggs/issues/566)
+- 升级项目依赖项
+
+### v3.4.0 (2025-04-23)
+
+- 添加 Cat Editor 🎉🎉🎉
+- 更新 Android 12，13 模拟时钟 时钟实现
 - 彩蛋相关页面开启了 EdgeToEdge 模式
+- 项目导航图迁移
+- 修复 Android 15 Landroid
+  不全屏显示 [#505](https://github.com/hushenghao/AndroidEasterEggs/issues/505)
+- 修复 Platlogo 壁纸主题关闭动画
 - 升级项目依赖项
 - 修复已知问题
 
@@ -31,12 +248,14 @@
 - 添加 Beta 版本渠道
 - 修复 Android MLand 安全距离
 - 修复 Android M 彩蛋玩家的颜色 [#387](https://github.com/hushenghao/AndroidEasterEggs/issues/387)
-- 修复 Android K Dessert Case 不全屏显示 [#349](https://github.com/hushenghao/AndroidEasterEggs/issues/349)
+- 修复 Android K Dessert Case
+  不全屏显示 [#349](https://github.com/hushenghao/AndroidEasterEggs/issues/349)
 - 升级项目依赖项
 
 ### v3.0.1 (2024-09-26)
 
-- 修复 Android 8.1 系统 Android 15 彩蛋添加旗帜时崩溃 [#384](https://github.com/hushenghao/AndroidEasterEggs/issues/384)
+- 修复 Android 8.1 系统 Android 15
+  彩蛋添加旗帜时崩溃 [#384](https://github.com/hushenghao/AndroidEasterEggs/issues/384)
 - 升级项目依赖项
 
 ### v3.0.0 (2024-09-18)
@@ -44,9 +263,10 @@
 - 新增 Android 15 彩蛋 Landroid
 - 更新应用图标，使用 Android 15 彩蛋图标
 - 更新 Android 14 彩蛋名称
-- 更新 EasterEggs 模拟时钟小部件点击行为 [#348](https://github.com/hushenghao/AndroidEasterEggs/issues/348)
+- 更新 EasterEggs
+  模拟时钟小部件点击行为 [#348](https://github.com/hushenghao/AndroidEasterEggs/issues/348)
 - 更新 SplashScreen 图标
-- 修复了时间线缺失 Android JellyBean 
+- 修复了时间线缺失 Android JellyBean
 - 更新翻译
 - 升级项目依赖项
 
@@ -76,8 +296,10 @@
 
 ### v2.5.1 (2024-05-27)
 
-- 修复时间线 BottomModalSheet 崩溃 [#250](https://github.com/hushenghao/AndroidEasterEggs/issues/250)
-- 修复 JellyBean 和 IceCreamSandwich 图像显示密度 [#256](https://github.com/hushenghao/AndroidEasterEggs/issues/256)
+- 修复时间线 BottomModalSheet
+  崩溃 [#250](https://github.com/hushenghao/AndroidEasterEggs/issues/250)
+- 修复 JellyBean 和 IceCreamSandwich
+  图像显示密度 [#256](https://github.com/hushenghao/AndroidEasterEggs/issues/256)
 - 升级项目依赖项
 - 修复其他已知问题
 

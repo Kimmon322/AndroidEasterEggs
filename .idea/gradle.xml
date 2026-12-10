@@ -18,25 +18,38 @@
         </compositeConfiguration>
         <option name="testRunner" value="CHOOSE_PER_TEST" />
         <option name="externalProjectPath" value="$PROJECT_DIR$" />
-        <option name="gradleJvm" value="#GRADLE_LOCAL_JAVA_HOME" />
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
             <option value="$PROJECT_DIR$/app" />
-            <option value="$PROJECT_DIR$/basic" />
+            <option value="$PROJECT_DIR$/baselineprofile" />
             <option value="$PROJECT_DIR$/build-logic" />
             <option value="$PROJECT_DIR$/build-logic/convention" />
             <option value="$PROJECT_DIR$/core" />
             <option value="$PROJECT_DIR$/core/activity-actions" />
             <option value="$PROJECT_DIR$/core/alterable-adaptive-icon" />
+            <option value="$PROJECT_DIR$/core/analog-clock" />
+            <option value="$PROJECT_DIR$/core/basic" />
+            <option value="$PROJECT_DIR$/core/color-picker" />
+            <option value="$PROJECT_DIR$/core/composable" />
             <option value="$PROJECT_DIR$/core/custom-tab-browser" />
+            <option value="$PROJECT_DIR$/core/egg-stats" />
+            <option value="$PROJECT_DIR$/core/icon-shape" />
+            <option value="$PROJECT_DIR$/core/icons" />
+            <option value="$PROJECT_DIR$/core/local-provider" />
+            <option value="$PROJECT_DIR$/core/navigation" />
+            <option value="$PROJECT_DIR$/core/provider" />
             <option value="$PROJECT_DIR$/core/resources" />
-            <option value="$PROJECT_DIR$/core/settings" />
+            <option value="$PROJECT_DIR$/core/settings-state" />
+            <option value="$PROJECT_DIR$/core/settings-ui" />
             <option value="$PROJECT_DIR$/core/shortcut" />
+            <option value="$PROJECT_DIR$/core/system-colors" />
             <option value="$PROJECT_DIR$/core/theme" />
             <option value="$PROJECT_DIR$/eggs" />
             <option value="$PROJECT_DIR$/eggs/AndroidNext" />
+            <option value="$PROJECT_DIR$/eggs/Baklava" />
             <option value="$PROJECT_DIR$/eggs/Base" />
+            <option value="$PROJECT_DIR$/eggs/CinnamonBun" />
             <option value="$PROJECT_DIR$/eggs/Gingerbread" />
             <option value="$PROJECT_DIR$/eggs/Honeycomb" />
             <option value="$PROJECT_DIR$/eggs/IceCreamSandwich" />
@@ -55,17 +68,20 @@
             <option value="$PROJECT_DIR$/eggs/UpsideDownCake" />
             <option value="$PROJECT_DIR$/eggs/VanillaIceCream" />
             <option value="$PROJECT_DIR$/feature" />
+            <option value="$PROJECT_DIR$/feature/analog-clock-widget" />
+            <option value="$PROJECT_DIR$/feature/cat-editor" />
             <option value="$PROJECT_DIR$/feature/crash" />
-            <option value="$PROJECT_DIR$/feature/embedding-splits" />
-            <option value="$PROJECT_DIR$/feature/widget" />
+            <option value="$PROJECT_DIR$/feature/libraries-info" />
+            <option value="$PROJECT_DIR$/feature/my-eggs" />
+            <option value="$PROJECT_DIR$/feature/neko-controls-widget" />
             <option value="$PROJECT_DIR$/jvm-basic" />
             <option value="$PROJECT_DIR$/script" />
             <option value="$PROJECT_DIR$/script/compose-material-icons-generator" />
             <option value="$PROJECT_DIR$/script/emoji-svg-xml-convertor" />
           </set>
         </option>
-        <option name="resolveExternalAnnotations" value="false" />
       </GradleProjectSettings>
     </option>
+    <option name="parallelModelFetch" value="true" />
   </component>
 </project>

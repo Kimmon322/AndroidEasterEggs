@@ -1,5 +1,5 @@
 plugins {
-    id("easter.egg.compose.library")
+    id("easter.eggs.compose.library")
 }
 
 android {
@@ -7,15 +7,20 @@ android {
 }
 
 dependencies {
-    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.accompanist.drawablepainter)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.google.accompanist.drawablepainter)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(project(":core:custom-tab-browser"))
+    implementation(project(":core:composable"))
+    implementation(project(":core:navigation"))
+    implementation(project(":core:alterable-adaptive-icon"))
+    implementation(project(":core:icon-shape"))
 }

@@ -1,212 +1,153 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.dede.android_eggs.views.settings
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DrawerState
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
-import com.dede.android_eggs.BuildConfig
-import com.dede.android_eggs.R
-import com.dede.android_eggs.util.LocalEvent
-import com.dede.android_eggs.util.Receiver
-import com.dede.android_eggs.util.SplitUtils
-import com.dede.android_eggs.views.main.compose.DrawableImage
+import com.dede.android_eggs.composable.appbar.HazeScaffold
+import com.dede.android_eggs.util.isVivo
+import com.dede.android_eggs.my_eggs.ui.MyEggsPref
 import com.dede.android_eggs.views.settings.compose.basic.SettingDivider
-import com.dede.android_eggs.views.settings.compose.basic.SettingPrefUtil
 import com.dede.android_eggs.views.settings.compose.groups.AboutGroup
 import com.dede.android_eggs.views.settings.compose.groups.ContactMeGroup
 import com.dede.android_eggs.views.settings.compose.groups.ContributeGroup
-import com.dede.android_eggs.views.settings.compose.options.TestCrashOption
+import com.dede.android_eggs.views.settings.compose.groups.UiStyleGroup
+import com.dede.android_eggs.views.settings.compose.prefs.AppIconPref
+import com.dede.android_eggs.views.settings.compose.prefs.CatEditorPref
+import com.dede.android_eggs.views.settings.compose.prefs.ColorSourcePref
 import com.dede.android_eggs.views.settings.compose.prefs.ComponentManagerPref
+import com.dede.android_eggs.views.settings.compose.prefs.DataBackupPref
+import com.dede.android_eggs.views.settings.compose.prefs.EggStatsPref
 import com.dede.android_eggs.views.settings.compose.prefs.IconShapePref
-import com.dede.android_eggs.views.settings.compose.prefs.IconVisualEffectsPref
-import com.dede.android_eggs.views.settings.compose.prefs.IconVisualEffectsPrefUtil
 import com.dede.android_eggs.views.settings.compose.prefs.LanguagePref
 import com.dede.android_eggs.views.settings.compose.prefs.LanguagePrefUtil
 import com.dede.android_eggs.views.settings.compose.prefs.RetainInRecentsPref
+import com.dede.android_eggs.views.settings.compose.prefs.RocketLauncherPref
+import com.dede.android_eggs.views.settings.compose.prefs.SnapshotPref
 import com.dede.android_eggs.views.settings.compose.prefs.ThemePref
 import com.dede.android_eggs.views.settings.compose.prefs.TimelinePref
+import com.dede.android_eggs.views.settings.compose.prefs.WidgetsPref
 import kotlinx.coroutines.launch
 import com.dede.android_eggs.resources.R as StringsR
 
 @Preview(widthDp = 320)
 @Composable
-fun SettingsScreen(drawerState: DrawerState = rememberDrawerState(DrawerValue.Closed)) {
+fun SettingsScreen(drawerState: DrawerState? = null) {
     val scope = rememberCoroutineScope()
-
-    fun closeDrawer() {
-        scope.launch {
-            drawerState.close()
-        }
-    }
-
-    BackHandler(drawerState.isOpen) {
-        closeDrawer()
-    }
-
-    LocalEvent.Receiver(SettingPrefUtil.ACTION_CLOSE_SETTING) {
-        closeDrawer()
-    }
-
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        contentWindowInsets = WindowInsets.systemBars
-            .only(WindowInsetsSides.End + WindowInsetsSides.Vertical),
-        topBar = {
-            CenterAlignedTopAppBar(
-                scrollBehavior = scrollBehavior,
-                windowInsets = WindowInsets.systemBars
-                    .only(WindowInsetsSides.End + WindowInsetsSides.Top),
-                title = {
-                    Text(
-                        text = stringResource(StringsR.string.label_settings),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        closeDrawer()
-                    }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = null
-                        )
-                    }
+    val windowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    HazeScaffold(
+        title = stringResource(StringsR.string.label_settings),
+        onBackClick = drawerState?.let { state ->
+            {
+                scope.launch {
+                    state.close()
                 }
-            )
-        }
-    ) { contentPadding ->
-        val layoutDirection = LocalLayoutDirection.current
-        Column(
-            modifier = Modifier
-                .padding(
-                    start = 12.dp,
-                    end = 12.dp + contentPadding.calculateEndPadding(layoutDirection)
-                )
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(
-                        top = contentPadding.calculateTopPadding() + 8.dp,
-                        bottom = contentPadding.calculateBottomPadding() + 12.dp
-                    ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val context = LocalContext.current
-                ThemePref()
-
-                IconShapePref()
-
-                if (LanguagePrefUtil.isSupported()) {
-                    LanguagePref()
-                }
-
-                if (IconVisualEffectsPrefUtil.isSupported()) {
-                    IconVisualEffectsPref()
-                }
-
-                SettingDivider()
-
-                TimelinePref()
-
-                ComponentManagerPref()
-
-                if (!SplitUtils.isActivityEmbedded(context)) {
-                    RetainInRecentsPref()
-                }
-
-                SettingDivider()
-
-                ContributeGroup()
-
-                AboutGroup()
-
-                ContactMeGroup()
-
-                if (BuildConfig.DEBUG) {
-                    TestCrashOption()
-                }
-
-                PoweredByCompose()
             }
-        }
+        },
+        contentWindowInsets = windowInsets
+            .only(WindowInsetsSides.End + WindowInsetsSides.Vertical),
+        topBarWindowInsets = windowInsets.only(WindowInsetsSides.End + WindowInsetsSides.Top),
+    ) { contentPadding ->
+        SettingsContent(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            contentPadding = contentPadding
+        )
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-fun PoweredByCompose() {
-    Row(
+fun SettingsContent(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    Column(
         modifier = Modifier
-            .padding(vertical = 8.dp)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center
+            .padding(
+                start = contentPadding.calculateStartPadding(layoutDirection),
+                end = contentPadding.calculateEndPadding(layoutDirection)
+            )// 1. horizontal padding
+            .verticalScroll(rememberScrollState())// 2. scrollable
+            .padding(// 3. vertical padding
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 14.dp
+            )
+            .animateContentSize()
+            .then(modifier),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column {
-            Text(
-                text = "Powered by",
-                fontSize = TextUnit(8f, TextUnitType.Sp),
-                fontFamily = FontFamily.SansSerif,
-                lineHeight = TextUnit(8f, TextUnitType.Sp),
-            )
-            Text(
-                text = "Compose",
-                fontSize = TextUnit(14f, TextUnitType.Sp),
-                fontWeight = FontWeight.Bold,
-                lineHeight = TextUnit(12f, TextUnitType.Sp),
-                fontFamily = FontFamily.SansSerif,
-            )
+        // Appearance
+        ThemePref()
+
+        ColorSourcePref()
+
+        AppIconPref()
+
+        IconShapePref()
+
+        if (LanguagePrefUtil.isSupported()) {
+            LanguagePref()
         }
-        Spacer(modifier = Modifier.width(2.dp))
-        DrawableImage(
-            res = R.drawable.ic_compose_logo,
-            contentDescription = "Compose Logo",
-            modifier = Modifier
-                .width(24.dp)
-                .align(Alignment.Bottom)
-        )
+
+        SettingDivider()
+
+        // Home
+        UiStyleGroup()
+
+        SnapshotPref()
+
+        TimelinePref()
+
+        EggStatsPref()
+
+        // Hidden on VIVO: its recents merges all of an app's tasks into one
+        // card regardless of task/process/affinity, so this feature can't
+        // work there (issue #935).
+        if (!isVivo()) {
+            RetainInRecentsPref()
+        }
+
+        SettingDivider()
+
+        // General
+        CatEditorPref()
+
+        MyEggsPref()
+
+        RocketLauncherPref()
+
+        WidgetsPref()
+
+        ComponentManagerPref()
+
+        DataBackupPref()
+
+        SettingDivider()
+
+        // About
+        AboutGroup()
+
+        ContributeGroup()
+
+        ContactMeGroup()
     }
 }

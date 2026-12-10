@@ -3,8 +3,8 @@
     <aapt:attr name="android:drawable">
         <vector
             android:name="vector"
-            android:width="288dp"
-            android:height="288dp"
+            android:width="512dp"
+            android:height="512dp"
             android:viewportWidth="512"
             android:viewportHeight="512">
             <group

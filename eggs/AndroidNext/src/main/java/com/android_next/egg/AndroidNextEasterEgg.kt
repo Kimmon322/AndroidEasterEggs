@@ -1,77 +1,59 @@
 package com.android_next.egg
 
 import android.content.Context
-import android.view.View
-import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.view.setPadding
-import com.dede.basic.dp
+import com.dede.android_eggs.navigation.OverlayManager
+import com.dede.basic.provider.AndroidVersion
 import com.dede.basic.provider.BaseEasterEgg
 import com.dede.basic.provider.EasterEgg
-import com.dede.basic.provider.EasterEggProvider
 import com.dede.basic.provider.SnapshotProvider
 import com.dede.basic.provider.TimelineEvent
-import com.dede.basic.requireDrawable
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
-import java.util.Calendar
+import java.time.Month
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object AndroidNextEasterEgg : EasterEggProvider {
+object AndroidNextEasterEgg {
 
-    const val RELEASE_YEAR = 2025
-    const val RELEASE_MONTH = Calendar.MAY
+    // Beta 1 shipped on 2026-12-03, Platform Stability is targeted for 2027-02,
+    // and the final release window is 2027 Q2 (June is the last month of Q2).
+    internal val VERSION = AndroidVersion.DAIFUKU
+    internal const val RELEASE_YEAR = 2027
+    internal val BETA_RELEASE_MONTH = Month.DECEMBER
+    internal val PLATFORM_STABILITY_MONTH = Month.FEBRUARY
+    internal val RELEASE_MONTH = Month.JUNE
 
-    // private const val NEXT_API = Build.VERSION_CODES.CUR_DEVELOPMENT// android next
-    private const val NEXT_API = 36// android 16
-
-    // private const val TIMELINE_EVENT = "Wow, Android Next."
-    private const val TIMELINE_EVENT = "Hello, Android Baklava."
+    private const val TIMELINE_EVENT = "Wow, Android 18."
 
     @StringRes
-    private val NICKNAME_RES = R.string.nickname_android_next
+    private val NICKNAME_RES: Int = R.string.nickname_android_next
 
     @DrawableRes
-    private val LOGO_RES = R.drawable.ic_android_16_logo
-
-    @DrawableRes
-    private val PLATLOGO_RES = R.drawable.ic_android_16_platlogo
+    private val LOGO_RES: Int = R.drawable.android_18_platlogo
 
     @Provides
     @IntoSet
     @Singleton
-    override fun provideEasterEgg(): BaseEasterEgg {
+    fun provideEasterEgg(overlayManager: OverlayManager): BaseEasterEgg {
         return object : EasterEgg(
             iconRes = LOGO_RES,
             nameRes = NICKNAME_RES,
             nicknameRes = NICKNAME_RES,
-            apiLevel = NEXT_API,
+            version = VERSION,
         ) {
             override fun onEasterEggAction(context: Context): Boolean {
-                androidNextDialogVisible = true
+                overlayManager.show(AndroidNextTimelineRoute)
                 return true
             }
 
             override fun provideSnapshotProvider(): SnapshotProvider {
-                return object : SnapshotProvider() {
-                    override fun create(context: Context): View {
-                        return ImageView(context).apply {
-                            setImageDrawable(context.requireDrawable(PLATLOGO_RES))
-                            setPadding(12.dp)
-                            setBackgroundColor(0xFF_1B1E22.toInt())
-                        }
-                    }
-
-                    override val includeBackground: Boolean = true
-
-                    override val insertPadding: Boolean = true
-                }
+                return StarfieldSnapshotProvider(LOGO_RES)
             }
 
         }
@@ -80,13 +62,13 @@ object AndroidNextEasterEgg : EasterEggProvider {
     @Provides
     @IntoSet
     @Singleton
-    override fun provideTimelineEvents(): List<TimelineEvent> {
+    fun provideTimelineEvents(): List<TimelineEvent> {
         return listOf(
             TimelineEvent(
                 year = RELEASE_YEAR,
                 month = RELEASE_MONTH,
-                apiLevel = NEXT_API,
-                event = TIMELINE_EVENT
+                version = AndroidVersion.NEXT,
+                event = TIMELINE_EVENT,
             )
         )
     }

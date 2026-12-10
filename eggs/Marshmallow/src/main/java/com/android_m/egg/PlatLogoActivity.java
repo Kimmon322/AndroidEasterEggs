@@ -143,7 +143,7 @@ public class PlatLogoActivity extends Activity {
                             @Override
                             public void run() {
                                 try {
-                                    startActivity(new Intent(new Intent(PlatLogoActivity.this, MLandActivity.class)));
+                                    startActivity(new Intent(PlatLogoActivity.this, MLandActivity.class));
 //                                            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
 //                                                    | Intent.FLAG_ACTIVITY_CLEAR_TASK
 //                                                    | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS));

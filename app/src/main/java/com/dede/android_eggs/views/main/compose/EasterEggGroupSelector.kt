@@ -37,10 +37,11 @@ fun Modifier.withEasterEggGroupSelector(
             expanded = false
         },
         shape = shapes.extraLarge,
-        offset = DpOffset(x = (-12).dp, y = 12.dp),
+        offset = DpOffset(x = (-12).dp, y = 10.dp),
     ) {
         base.eggs.forEachIndexed { index, egg ->
-            val menuTitle = EasterEggHelp.VersionFormatter.create(egg.apiLevelRange, egg.nicknameRes)
+            val menuTitle = EasterEggHelp.VersionFormatter
+                .create(egg.versions, egg.nicknameRes)
                 .format(context)
             DropdownMenuItem(
                 leadingIcon = {

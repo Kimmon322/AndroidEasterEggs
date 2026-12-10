@@ -21,6 +21,7 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -72,11 +73,6 @@ public class BeanBag extends Activity {
             return x1 * x2 + y1 + y2;
         }
 
-        static <E> E pick(E[] array) {
-            if (array.length == 0) return null;
-            return array[sRNG.nextInt(array.length)];
-        }
-
         static int pickInt(int[] array) {
             if (array.length == 0) return 0;
             return array[sRNG.nextInt(array.length)];
@@ -117,6 +113,18 @@ public class BeanBag extends Activity {
                 0xFFDDDDDD,
                 0xFF333333,
         };
+
+        static int pickBeanColor(Context context) {
+            if (DynamicBeanColors.isEnabled(context)) {
+                try {
+                    return DynamicBeanColors.pickColor(context);
+                } catch (Resources.NotFoundException ignored) {
+                    // The bundled palette always provides these names, fall back
+                    // to the original colors rather than crash the egg.
+                }
+            }
+            return pickInt(COLORS);
+        }
 
         public class Bean extends ImageView {
             public static final float VMAX = 1000.0f;
@@ -164,17 +172,23 @@ public class BeanBag extends Activity {
                 this.setImageDrawable(bean);
 
                 Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
-                final int color = pickInt(COLORS);
-                ColorMatrix CM = new ColorMatrix();
-                float[] M = CM.getArray();
-                // we assume the color information is in the red channel
-                /* R */
-                M[0] = (float) ((color & 0x00FF0000) >> 16) / 0xFF;
-                /* G */
-                M[5] = (float) ((color & 0x0000FF00) >> 8) / 0xFF;
-                /* B */
-                M[10] = (float) ((color & 0x000000FF)) / 0xFF;
-                pt.setColorFilter(new ColorMatrixColorFilter(M));
+                final int color = pickBeanColor(getContext());
+                if (DynamicBeanColors.isEnabled(getContext())) {
+                    // Use hue-preserving transform so white highlights and dark outlines
+                    // keep their contrast instead of being flattened by channel scaling.
+                    pt.setColorFilter(DynamicBeanColors.createColorFilter(color));
+                } else {
+                    ColorMatrix CM = new ColorMatrix();
+                    float[] M = CM.getArray();
+                    // we assume the color information is in the red channel
+                    /* R */
+                    M[0] = (float) ((color & 0x00FF0000) >> 16) / 0xFF;
+                    /* G */
+                    M[5] = (float) ((color & 0x0000FF00) >> 8) / 0xFF;
+                    /* B */
+                    M[10] = (float) ((color & 0x000000FF)) / 0xFF;
+                    pt.setColorFilter(new ColorMatrixColorFilter(M));
+                }
                 setLayerType(View.LAYER_TYPE_HARDWARE, (beanId == R.drawable.j_jandycane) ? null : pt);
             }
 

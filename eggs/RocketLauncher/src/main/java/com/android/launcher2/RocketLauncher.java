@@ -33,22 +33,21 @@ import android.os.Handler;
 import android.support.v13.dreams.BasicDream;
 import android.util.AttributeSet;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
-import com.dede.basic.provider.EasterEgg;
+import com.dede.android_eggs.composable.ComposeViewBuilder;
+import com.dede.basic.ExecutorUtils;
+import com.dede.basic.utils.NumberUtils;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Random;
-
-import dagger.hilt.EntryPoint;
-import dagger.hilt.InstallIn;
-import dagger.hilt.android.EntryPointAccessors;
-import dagger.hilt.components.SingletonComponent;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 public class RocketLauncher extends BasicDream {
     public static final boolean ROCKET_LAUNCHER = true;
@@ -198,11 +197,14 @@ public class RocketLauncher extends BasicDream {
 
             public void reset() {
                 randomize();
-                boardCenterX = (Board.this.getWidth() - getWidth()) / 2;
-                boardCenterY = (Board.this.getHeight() - getHeight()) / 2;
+                boardCenterX = (Board.this.getWidth() - getWidth()) / 2f;
+                boardCenterY = (Board.this.getHeight() - getHeight()) / 2f;
                 setX(boardCenterX);
                 setY(boardCenterY);
                 fuse = (float) Math.max(boardCenterX, boardCenterY);
+                if (fuse == 0f) {
+                    fuse = 1f; // avoid divide by zero
+                }
                 setRotation(180 - angle);
                 setScaleX(0f);
                 setScaleY(0f);
@@ -216,7 +218,8 @@ public class RocketLauncher extends BasicDream {
                 setY(getY() + angley * v * dt);
                 //setRotation(getRotation() + vr * dt);
                 if (endscale > 0) {
-                    float scale = lerp(0, endscale, (float) Math.sqrt(dist / fuse));
+                    // https://github.com/hushenghao/AndroidEasterEggs/issues/830
+                    float scale = NumberUtils.rangeOf(lerp(0, endscale, (float) Math.sqrt(dist / fuse)), 0f, endscale);
                     setScaleX(scale * lerp(1f, 0.75f, (float) Math.pow((v - VMIN) / (VMAX - VMIN), 3)));
                     setScaleY(scale * lerp(1f, 1.5f, (float) Math.pow((v - VMIN) / (VMAX - VMIN), 3)));
                     final float q1 = fuse * 0.15f;
@@ -248,29 +251,38 @@ public class RocketLauncher extends BasicDream {
             }
         }
 
-        @EntryPoint
-        @InstallIn(SingletonComponent.class)
-        interface RocketLauncherEntryPoint {
-            List<EasterEgg> getEasterEggs();
-        }
-
         TimeAnimator mAnim;
 
         public Board(Context context, AttributeSet as) {
             super(context, as);
 
-            // Inject in DreamService and Activity
-            List<EasterEgg> easterEggs = EntryPointAccessors
-                    .fromApplication(getContext(), RocketLauncherEntryPoint.class)
-                    .getEasterEggs();
-
             setBackgroundColor(0xFF000000);
 
-            mIcons = Utils.convertComponentNameDrawableIcons(getContext(), easterEggs);
 //            LauncherApplication app = (LauncherApplication)context.getApplicationContext();
 //            mIcons = app.getIconCache().getAllIcons();
+            mIcons = new HashMap<>();
+            mComponentNames = new ComponentName[0];
+        }
+
+        public interface OnComponentIconsChangeListener {
+            void onComponentIconsChanged();
+        }
+
+        private OnComponentIconsChangeListener mOnComponentIconsChangeListener;
+
+        public void setOnComponentIconsChangeListener(OnComponentIconsChangeListener listener) {
+            mOnComponentIconsChangeListener = listener;
+        }
+
+        public void setComponentIcons(HashMap<ComponentName, Drawable> icons) {
+            mIcons = icons;
             mComponentNames = new ComponentName[mIcons.size()];
             mComponentNames = mIcons.keySet().toArray(mComponentNames);
+            if (mOnComponentIconsChangeListener != null) {
+                mOnComponentIconsChangeListener.onComponentIconsChanged();
+            }
+
+            this.freeStart();
         }
 
         private void reset() {
@@ -310,7 +322,9 @@ public class RocketLauncher extends BasicDream {
                     final int START_ZOOM_TIME = 3000;
                     if (totalTime < START_ZOOM_TIME) {
                         final float x = totalTime / (float) START_ZOOM_TIME;
-                        final float s = 1f - (float) Math.pow(x - 1, 4);
+                        // scale range from 0 to 1
+                        // https://github.com/hushenghao/AndroidEasterEggs/issues/618
+                        final float s = NumberUtils.rangeOf(1f - (float) Math.pow(x - 1, 4), 0f, 1f);
                         setScaleX(s);
                         setScaleY(s);
                     } else {
@@ -352,19 +366,45 @@ public class RocketLauncher extends BasicDream {
             });
         }
 
+        private FutureTask<HashMap<ComponentName, Drawable>> loadIconsTask;
+
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
             setSystemUiVisibility(View.STATUS_BAR_HIDDEN);
 
-            // fix size
 //            reset();
 //            mAnim.start();
+
+            loadIconsTask = new FutureTask<>(() ->
+                    Utils.getComponentNameDrawableIcons(getContext())
+            ) {
+                @Override
+                protected void done() {
+                    if (isCancelled()) {
+                        return;
+                    }
+                    HashMap<ComponentName, Drawable> icons;
+                    try {
+                        icons = get();
+                    } catch (ExecutionException | InterruptedException e) {
+                        e.printStackTrace();
+                        return;
+                    }
+                    ExecutorUtils.getUiExecutor().execute(() ->
+                            setComponentIcons(icons)
+                    );
+
+                }
+            };
+            ExecutorUtils.getCachedExecutor().submit(loadIconsTask);
         }
 
-        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            super.onSizeChanged(w, h, oldw, oldh);
+        private void freeStart() {
+            if (getWidth() == 0 || getHeight() == 0 || !isAttachedToWindow()) {
+                return;
+            }
             if (mAnim != null) {
                 mAnim.cancel();
             }
@@ -372,9 +412,16 @@ public class RocketLauncher extends BasicDream {
             mAnim.start();
         }
 
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+
+            freeStart();
+        }
+
 
         @Override
         protected void onDetachedFromWindow() {
+            loadIconsTask.cancel(true);
             super.onDetachedFromWindow();
             mAnim.cancel();
         }
@@ -427,13 +474,27 @@ public class RocketLauncher extends BasicDream {
 
         DisplayMetrics metrics = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getMetrics(metrics);
-        final int longside = metrics.widthPixels > metrics.heightPixels
-                ? metrics.widthPixels : metrics.heightPixels;
+        final int longside = Math.max(metrics.widthPixels, metrics.heightPixels);
 
         Board b = new Board(this, null);
         setContentView(b, new ViewGroup.LayoutParams(longside, longside));
-        b.setX((metrics.widthPixels - longside) / 2);
-        b.setY((metrics.heightPixels - longside) / 2);
+        b.setX((metrics.widthPixels - longside) / 2f);
+        b.setY((metrics.heightPixels - longside) / 2f);
+
+        View loadingIndicator = ComposeViewBuilder.buildDarkThemeLoadingIndicator(this);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.gravity = Gravity.CENTER;
+        ViewGroup viewGroup = findViewById(android.R.id.content);
+        viewGroup.addView(loadingIndicator, params);
+        b.setOnComponentIconsChangeListener(() ->
+                loadingIndicator.animate()
+                        .scaleX(0.2f)
+                        .scaleY(0.2f)
+                        .alpha(0f)
+                        .setDuration(300)
+                        .withEndAction(() -> viewGroup.removeView(loadingIndicator))
+                        .start());
+
     }
 
     @Override

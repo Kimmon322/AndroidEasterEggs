@@ -16,6 +16,8 @@
 
 package com.android_s.egg.neko
 
+//import com.android.internal.logging.MetricsLogger
+
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -34,13 +36,12 @@ import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
 import android.util.Log
 import androidx.annotation.RequiresApi
-//import com.android.internal.logging.MetricsLogger
-import java.util.Random
-import java.util.concurrent.Flow
-import java.util.function.Consumer
-
 import com.android_s.egg.R
 import com.dede.basic.cachedExecutor
+import java.util.Random
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Flow
+import java.util.function.Consumer
 
 const val CONTROL_ID_WATER = "water"
 const val CONTROL_ID_FOOD = "food"
@@ -74,7 +75,7 @@ public class NekoControlsService : ControlsProviderService(), PrefState.PrefsLis
     private val TAG = "NekoControls"
 
     private val controls = HashMap<String, Control>()
-    private val publishers = ArrayList<UglyPublisher>()
+    private val publishers = CopyOnWriteArrayList<UglyPublisher>()
     private val rng = Random()
     //private val metricsLogger = MetricsLogger()
 
@@ -206,14 +207,14 @@ public class NekoControlsService : ControlsProviderService(), PrefState.PrefsLis
                 controls[CONTROL_ID_TOY] =
                     makeToyControl(currentToyIcon(), true)
                 // TODO: re-enable toy
-                Thread() {
+                cachedExecutor.execute {
                     Thread.sleep((1 + Random().nextInt(4)) * 1000L)
                     NekoService.getExistingCat(prefs)?.let {
                         NekoService.notifyCat(this, it)
                     }
                     controls[CONTROL_ID_TOY] = makeToyControl(randomToyIcon(), false)
                     pushControlChanges()
-                }.start()
+                }
             }
             CONTROL_ID_WATER -> {
                 if (action is FloatAction) {
@@ -268,7 +269,7 @@ public class NekoControlsService : ControlsProviderService(), PrefState.PrefsLis
         val controlKeys: Iterable<String>,
         val indefinite: Boolean
     ) : Flow.Publisher<Control> {
-        val subscriptions = ArrayList<UglySubscription>()
+        val subscriptions = CopyOnWriteArrayList<UglySubscription>()
 
         private inner class UglySubscription(
             val initialControls: Iterator<Control>,
@@ -293,7 +294,10 @@ public class NekoControlsService : ControlsProviderService(), PrefState.PrefsLis
 
             fun send(c: Control) {
                 Log.v(TAG, "sending update: " + Control_toString(c) + " => " + subscriber)
-                subscriber?.onNext(c)
+                try {
+                    subscriber?.onNext(c)
+                } catch (ignore: RuntimeException) {
+                }
             }
         }
 

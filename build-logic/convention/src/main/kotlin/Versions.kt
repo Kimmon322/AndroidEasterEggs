@@ -1,11 +1,22 @@
+import com.android.build.api.dsl.CompileSdkSpec
+import com.android.build.api.dsl.TargetSdkSpec
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 
 object Versions {
 
-    const val COMPILE_SDK = 35
-    const val BUILD_TOOLS = "35.0.0"
-    const val TARGET_SDK = 35
-    const val MIN_SDK = 21
+    val compileSdk: CompileSdkSpec.() -> Unit = {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+
+    const val BUILD_TOOLS = "37.0.0"
+
+    val targetSdk: TargetSdkSpec.() -> Unit = {
+        version = release(37)
+    }
+
+    const val MIN_SDK = 24
 
     val JAVA_VERSION: JavaLanguageVersion = JavaLanguageVersion.of(17)
 

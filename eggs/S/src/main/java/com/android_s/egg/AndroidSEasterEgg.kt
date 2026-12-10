@@ -1,5 +1,7 @@
 package com.android_s.egg
 
+import com.dede.basic.provider.AndroidVersion
+
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
@@ -12,13 +14,14 @@ import com.dede.basic.provider.BaseEasterEgg
 import com.dede.basic.provider.ComponentProvider
 import com.dede.basic.provider.EasterEgg
 import com.dede.basic.provider.EasterEggProvider
+import com.dede.basic.provider.EggPrivacySpec
 import com.dede.basic.provider.TimelineEvent
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
-import java.util.Calendar
+import java.time.Month
 import javax.inject.Singleton
 
 @Module
@@ -33,11 +36,21 @@ object AndroidSEasterEgg : EasterEggProvider, ComponentProvider {
             iconRes = R.drawable.s_android_logo,
             nameRes = R.string.s_egg_name,
             nicknameRes = R.string.s_android_nickname,
-            apiLevelRange = Build.VERSION_CODES.S..Build.VERSION_CODES.S_V2,
+            version = AndroidVersion.S, additionalVersions = listOf(AndroidVersion.S_V2),
             actionClass = PlatLogoActivity::class.java
         ) {
             override fun provideSnapshotProvider(): SnapshotProvider {
                 return SnapshotProvider()
+            }
+
+            override fun providePrivacySpec(): EggPrivacySpec {
+                return EggPrivacySpec(
+                    consentPolicy = EggPrivacySpec.ConsentPolicy.NONE,
+                    runtimePermissions = listOf(
+                        EggPrivacySpec.PermissionSpec.POST_NOTIFICATIONS,
+                        EggPrivacySpec.PermissionSpec.WRITE_EXTERNAL_STORAGE_LEGACY,
+                    ),
+                )
             }
         }
     }
@@ -48,13 +61,13 @@ object AndroidSEasterEgg : EasterEggProvider, ComponentProvider {
     override fun provideTimelineEvents(): List<TimelineEvent> {
         return listOf(
             TimelineEvent(
-                2021, Calendar.DECEMBER,
-                Build.VERSION_CODES.S_V2,
+                2021, Month.DECEMBER,
+                AndroidVersion.S_V2,
                 "S V2.\nOnce more unto the breach, dear friends, once more."
             ),
             TimelineEvent(
-                2021, Calendar.SEPTEMBER,
-                Build.VERSION_CODES.S,
+                2021, Month.SEPTEMBER,
+                AndroidVersion.S,
                 "S."
             )
         )
@@ -68,7 +81,7 @@ object AndroidSEasterEgg : EasterEggProvider, ComponentProvider {
             iconRes = R.drawable.s_ic_fullcat_icon,
             nameRes = R.string.s_egg_name,
             nicknameRes = R.string.s_android_nickname,
-            apiLevelRange = Build.VERSION_CODES.S..Build.VERSION_CODES.S_V2
+            version = AndroidVersion.S, additionalVersions = listOf(AndroidVersion.S_V2)
         ) {
             @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
             override fun isSupported(): Boolean {

@@ -13,46 +13,9 @@
 # Uncomment the line if you want fastlane to automatically update itself
 # update_fastlane
 
-require "uri"
-require "net/http"
-
-def send_telegram_photo(token = ENV["TELEGRAM_TOKEN"], chat_id = ENV["TELEGRAM_TO"], photo = nil, caption)
-  if token == nil
-    puts "⚠️ token is nil, skip!"
-    return
-  end
-  if chat_id == nil
-    puts "⚠️ chat_id is nil, skip!"
-    return
-  end
-
-  if photo == nil
-    photo = "https://raw.githubusercontent.com/hushenghao/AndroidEasterEggs/main/fastlane/metadata/android/en-US/images/featureGraphic.png"
-  end
-
-  # https://core.telegram.org/bots/api#sendphoto
-  url = URI("https://api.telegram.org/bot#{token}/sendPhoto")
-  https = Net::HTTP.new(url.host, url.port)
-  https.use_ssl = true
-
-  request = Net::HTTP::Post.new(url)
-  form_data = [
-    ["chat_id", chat_id],
-    ["parse_mode", "Markdown"],
-    ["caption", caption],
-    ["photo", photo],
-  ]
-  request.set_form form_data, "multipart/form-data"
-  response = https.request(request)
-  puts response.read_body
-end
-
-def is_pre_release_ref(ref_name)
-  if (ref_name =~ /v?(\d|.)+-([a-z]+)\d*/)
-    return true
-  else
-    return false
-  end
+def pre_release_ref?(ref_name)
+  # Pre-release tags carry a suffix after the version, e.g. "v3.1.0-beta01" or "v5.4.0-rc1"
+  ref_name.to_s.match?(/^v?\d+(\.\d+)*-[a-zA-Z][a-zA-Z0-9.-]*$/)
 end
 
 default_platform(:android)
@@ -65,39 +28,18 @@ platform :android do
       next
     end
 
-    gradle(tasks: ["clean", "app:assembleFossAlphaRelease"])
+    gradle(
+      tasks: ["clean", "app:assembleFossBetaRelease"],
+      flags: "--no-daemon --stacktrace",
+    )
 
     changelogs_zh = (File.read(Dir["./metadata/android/zh-CN/changelogs/*.txt"][-1]) rescue "No changelog provided")
-    changelogs_en = (File.read(Dir["./metadata/android/en-US/changelogs/*.txt"][-1]) rescue "No changelog provided")
+    #changelogs_en = (File.read(Dir["./metadata/android/en-US/changelogs/*.txt"][-1]) rescue "No changelog provided")
     # https://www.pgyer.com/doc/view/fastlane
     pgyer_answer = pgyer(
       api_key: ENV["PGYER_API_KEY"],
       update_description: changelogs_zh,
     )
-
-    # Send to Telegram
-    pgyer_build_key = pgyer_answer["buildKey"]
-    commit_hash = last_git_commit[:commit_hash]
-    message = <<~EOF
-      *Easter Eggs*
-
-      🚀 New Alpha Version ! 🎉
-
-      *🧑‍💻 Build:*
-
-      - Commit: [#{commit_hash}](https://github.com/hushenghao/AndroidEasterEggs/commit/#{commit_hash})
-      - Build Key: [#{pgyer_build_key}](https://www.pgyer.com/#{pgyer_build_key})
-
-      *🔗 Links:*
-
-      - ⬇️ [Download](https://www.pgyer.com/#{pgyer_build_key})
-      - 🐙 [Source Code](https://github.com/hushenghao/AndroidEasterEggs)
-
-      *❇️ Changelogs:*
-
-      #{changelogs_en}
-    EOF
-    send_telegram_photo(message)
   end
 
   desc "Deploy to Github release"
@@ -113,11 +55,17 @@ platform :android do
       next
     end
 
-    is_pre_release = is_pre_release_ref(ref_name)
+    is_pre_release = pre_release_ref?(ref_name)
     if is_pre_release
-      gradle(tasks: ["clean", "app:assembleFossBetaRelease"])
+      gradle(
+        tasks: ["clean", "app:assembleFossBetaRelease"],
+        flags: "--no-daemon",
+      )
     else
-      gradle(tasks: ["clean", "app:assembleFossProductRelease"])
+      gradle(
+        tasks: ["clean", "app:assembleFossProductRelease"],
+        flags: "--no-daemon",
+      )
     end
 
     # https://docs.fastlane.tools/actions/gradle/
@@ -135,12 +83,15 @@ platform :android do
     Dir.chdir(mapping_dir) do
       sh("zip", "mapping.zip", File::basename(mapping_path))
     end
-    missing_rules = File::join(mapping_dir, "missing_rules.txt")
-    if File::exist?(missing_rules)
-      sh("cat", missing_rules)
+    missing_rules = File.join(mapping_dir, "missing_rules.txt")
+    if File.exist?(missing_rules)
+      File.foreach(missing_rules) { |line| puts "::warning file=missing_rules.txt::#{line.strip}" }
     end
 
-    changelogs = (File.read(Dir["./metadata/android/en-US/changelogs/*.txt"][-1]) rescue "No changelog provided")
+    # Generate release notes from git Conventional Commits
+    release_notes_file = "./metadata/android/en-US/changelogs/release_notes.md"
+    `python3 ../script/changelogs/generate_release_notes.py --current-tag "#{ref_name}" --output "#{release_notes_file}"`
+    changelogs = (File.read(release_notes_file) rescue "No changelog provided")
     # https://docs.fastlane.tools/actions/set_github_release/
     github_release = set_github_release(
       repository_name: "hushenghao/AndroidEasterEggs",
@@ -151,29 +102,6 @@ platform :android do
       description: changelogs,
       upload_assets: [apk_path, mapping_zip],
     )
-
-    commit_hash = last_git_commit[:commit_hash]
-    # Send to Telegram
-    message = <<~EOF
-      *Easter Eggs*
-
-      🚀 New Version Released ! 🎉
-
-      *🧑‍💻 Build:*
-
-      - Version: #{ref_name}
-      - Commit: [#{commit_hash}](https://github.com/hushenghao/AndroidEasterEggs/commit/#{commit_hash})
-
-      *🔗 Links:*
-
-      - ⬇️ [Download](#{github_release["html_url"]})
-      - 🐙 [Source Code](https://github.com/hushenghao/AndroidEasterEggs)
-
-      *❇️ Changelogs:*
-
-      #{changelogs}
-    EOF
-    send_telegram_photo(message)
   end
 
   desc "Deploy to Google Play"
@@ -193,24 +121,44 @@ platform :android do
     #                           screenshots that are already in Play Store
     # track                     The track of the application to use. The default available      production
     #                           tracks are: production, beta, alpha, internal
-
+    # mapping                   Path to the mapping file to upload (mapping.txt or native-debug-symbols.zip alike)
     ref_name = options[:ref_name]
-    if is_pre_release_ref(ref_name)
-      # Upload new beta version
-      gradle(task: "clean app:bundleMarketBetaRelease")
-      upload_to_play_store(
-        skip_upload_metadata: true,
-        skip_upload_images: true,
-        skip_upload_screenshots: true,
-        track: "beta",
+
+    # Determine if we need to build (metadata/images only modes skip the build)
+    skip_build = %w[metadata images].include?(options[:mode])
+
+    mapping_path = nil
+    # Build the AAB (except for metadata/images only uploads)
+    unless skip_build
+      # all track use "MarketProductRelease" build variant,
+      gradle(
+        tasks: ["clean", "app:bundleMarketProductRelease"],
+        flags: "--no-daemon",
       )
-      next
+
+      # Check whether the mapping file was generated by the build
+      # https://docs.fastlane.tools/actions/gradle/
+      mapping_path = lane_context[SharedValues::GRADLE_MAPPING_TXT_OUTPUT_PATH]
+      if mapping_path && File.exist?(mapping_path)
+        puts "📦 Mapping file found at: #{mapping_path}"
+        puts "::notice file=mapping.txt::Mapping file found at: #{mapping_path}"
+      else
+        # No mapping.txt found, upload without deobfuscation mapping
+        # Annotate as a GitHub Actions warning (fastlane is triggered by release.yml)
+        puts "⚠️ Mapping file not found, skip mapping upload!"
+        puts "::warning file=mapping.txt::Mapping file not found, skip mapping upload!"
+        mapping_path = nil
+      end
     end
+
+    # Pre-release refs upload to the beta track, stable refs to production
+    track = pre_release_ref?(ref_name) ? "beta" : "production"
 
     case options[:mode]
     when "metadata"
       # Upload metadata
       upload_to_play_store(
+        track: track,
         skip_upload_aab: true,
         skip_upload_images: true,
         skip_upload_screenshots: true,
@@ -228,6 +176,7 @@ platform :android do
       # Style:
       #   [ ] Shadow  [x] Screen Glare
       upload_to_play_store(
+        track: track,
         skip_upload_aab: true,
         skip_upload_metadata: true,
         skip_upload_changelogs: true,
@@ -235,14 +184,17 @@ platform :android do
       )
     when "full"
       # Upload All
-      gradle(task: "clean app:bundleMarketProductRelease")
-      upload_to_play_store
+      upload_to_play_store(
+        track: track,
+        mapping: mapping_path,
+      )
     else
       # Upload new version
-      gradle(task: "clean app:bundleMarketProductRelease")
       upload_to_play_store(
+        track: track,
         skip_upload_metadata: true,
         sync_image_upload: true,
+        mapping: mapping_path,
       )
     end
   end

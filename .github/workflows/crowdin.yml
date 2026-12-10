@@ -1,5 +1,10 @@
 name: Crowdin Synchronize
 
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
 on:
   push:
     paths:
@@ -7,11 +12,18 @@ on:
       - 'app/src/main/res/values*/languages.xml'
       - 'core/resources/src/main/res/values*/strings*.xml'
       - 'eggs/AndroidNext/src/main/res/values*/strings*.xml'
+      - 'eggs/RocketLauncher/src/main/res/values*/strings*.xml'
       - 'crowdin.yml'
     branches: [ main ]
   schedule:
     - cron: '0 1 * * 0'
   workflow_dispatch:
+    inputs:
+      upload_only:
+        description: 'Only upload sources and translations (skip download and PR creation)'
+        type: boolean
+        default: false
+        required: false
 
 jobs:
   crowdin:
@@ -26,42 +38,22 @@ jobs:
         run: exit 0
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Crowdin push
-        uses: crowdin/github-action@v2
+      - name: Crowdin synchronize
+        uses: crowdin/github-action@v3 # https://github.com/marketplace/actions/crowdin-action
         with:
           upload_sources: true
           upload_translations: true
-          download_translations: false
-        env:
-          CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
-          CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
+          auto_approve_imported: true
+          import_eq_suggestions: true
+          download_translations: ${{ !inputs.upload_only }}
 
-      - name: Set up python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-          cache: 'pip' # caching pip dependencies
-
-      - name: Update Crowdin progress
-        run: |
-          cd script/crowdin
-          pip install -r requirements.txt
-          python start.py ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
-
-      - name: Crowdin pull
-        uses: crowdin/github-action@v2
-        with:
-          upload_sources: false
-          upload_translations: false
-          download_translations: true
-
-          create_pull_request: true
+          create_pull_request: ${{ !inputs.upload_only }}
           localization_branch_name: l10n_crowdin_translations
           pull_request_title: 'feat: New Crowdin translations'
           pull_request_body: 'New Crowdin pull request with translations 🚀'
-          commit_message: 'feat: New Crowdin translations'
+          commit_message: "feat: New translations from Crowdin"
           pull_request_base_branch_name: 'main'
           pull_request_labels: 'translations, enhancement'
           pull_request_assignees: 'crowdin-bot'

@@ -1,8 +1,9 @@
 package com.android_v.egg
 
+import com.dede.basic.provider.AndroidVersion
+
 import android.content.ComponentName
 import android.content.Context
-import android.os.Build
 import com.android_v.egg.landroid.DreamUniverse
 import com.dede.basic.provider.BaseEasterEgg
 import com.dede.basic.provider.ComponentProvider
@@ -14,7 +15,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
-import java.util.Calendar
+import java.time.Month
 import javax.inject.Singleton
 
 @Module
@@ -29,7 +30,7 @@ object AndroidVEasterEgg : EasterEggProvider, ComponentProvider {
             iconRes = R.drawable.v_android15_patch_adaptive,
             nameRes = R.string.v_egg_name,
             nicknameRes = R.string.v_android_nickname,
-            apiLevel = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            version = AndroidVersion.VANILLA_ICE_CREAM,
             actionClass = PlatLogoActivity::class.java
         ) {
             override fun provideSnapshotProvider(): SnapshotProvider {
@@ -44,10 +45,12 @@ object AndroidVEasterEgg : EasterEggProvider, ComponentProvider {
     override fun provideTimelineEvents(): List<TimelineEvent> {
         return listOf(
             TimelineEvent(
-                2024, Calendar.SEPTEMBER,
-                Build.VERSION_CODES.VANILLA_ICE_CREAM,
+                2024, Month.SEPTEMBER,
+                AndroidVersion.VANILLA_ICE_CREAM,
                 "Vanilla Ice Cream."
-            )
+            ).apply {
+                androidLogo = R.drawable.v_android_logo_2024_
+            }
         )
     }
 
@@ -59,7 +62,7 @@ object AndroidVEasterEgg : EasterEggProvider, ComponentProvider {
             R.drawable.v_android15_patch_adaptive,
             R.string.v_egg_name,
             R.string.v_android_nickname,
-            Build.VERSION_CODES.VANILLA_ICE_CREAM
+            AndroidVersion.VANILLA_ICE_CREAM
         ) {
             override fun isSupported(): Boolean = true
 

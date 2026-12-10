@@ -1,5 +1,5 @@
 plugins {
-    id("easter.egg.library")
+    id("easter.eggs.library")
 }
 
 android {
@@ -8,6 +8,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:analog-clock"))
+    implementation(project(":core:system-colors"))
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.recyclerview)
 }

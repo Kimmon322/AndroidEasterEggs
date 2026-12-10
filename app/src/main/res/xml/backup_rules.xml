@@ -9,6 +9,12 @@
         <include
             domain="file"
             path="androidx.appcompat.app.AppCompatDelegate.application_locales_record_file" />
+        <include
+            domain="database"
+            path="." />
+        <include
+            domain="file"
+            path="datastore" />
     </cloud-backup>
     <device-transfer>
         <include
@@ -17,5 +23,11 @@
         <include
             domain="file"
             path="androidx.appcompat.app.AppCompatDelegate.application_locales_record_file" />
+        <include
+            domain="database"
+            path="." />
+        <include
+            domain="file"
+            path="datastore" />
     </device-transfer>
 </data-extraction-rules>

@@ -7,7 +7,6 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 import androidx.startup.Initializer
-import com.dede.android_eggs.activity_actions.noOpDelegate
 import com.dede.android_eggs.util.actions.EggActivityAction
 import com.dede.android_eggs.util.actions.RequestNotificationPermissionAction
 import com.dede.android_eggs.util.actions.WarningDialogAction
@@ -30,6 +29,8 @@ internal class ActivityActionDispatcher : Application.ActivityLifecycleCallbacks
         fun onCreate(activity: Activity) {}
 
         fun onStart(activity: Activity) {}
+
+        fun onResume(activity: Activity) {}
 
     }
 
@@ -58,6 +59,10 @@ internal class ActivityActionDispatcher : Application.ActivityLifecycleCallbacks
 
     override fun onActivityStarted(activity: Activity) {
         filterPerformAction { onStart(activity) }
+    }
+
+    override fun onActivityResumed(activity: Activity) {
+        filterPerformAction { onResume(activity) }
     }
 
 }

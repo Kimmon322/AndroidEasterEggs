@@ -23,27 +23,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.text.HtmlCompat
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.dede.android_eggs.activity_actions.WallpaperPlatLogoUtils
+import com.dede.android_eggs.composable.ComposeViewThemeBuilder
+import com.dede.android_eggs.preferences.AppSettings
+import com.dede.android_eggs.preferences.PrefKey
 import com.dede.android_eggs.resources.R
 import com.dede.android_eggs.util.ActivityActionDispatcher
-import com.dede.android_eggs.views.theme.EasterEggsTheme
-import com.dede.basic.getBoolean
-import com.dede.basic.lifecycleOwnerCompat
-import com.dede.basic.putBoolean
-import com.dede.basic.savedStateOwnerCompat
 
 internal class WarningDialogAction : ActivityActionDispatcher.ActivityAction {
 
     private class WarningInfo(
-        val key: String,
+        val key: PrefKey<Boolean>,
         @StringRes val title: Int,
         @StringRes val message: Int,
     )
@@ -51,12 +47,17 @@ internal class WarningDialogAction : ActivityActionDispatcher.ActivityAction {
     companion object {
         private val target = mapOf(
             com.android_t.egg.PlatLogoActivity::class to WarningInfo(
-                "key_t_trypophobia_warning",
+                AppSettings.tTrypophobiaWarning,
                 android.R.string.dialog_alert_title,
                 R.string.message_trypophobia_warning
             ),
             com.android_s.egg.PlatLogoActivity::class to WarningInfo(
-                "key_s_trypophobia_warning",
+                AppSettings.sTrypophobiaWarning,
+                android.R.string.dialog_alert_title,
+                R.string.message_trypophobia_warning
+            ),
+            com.android_t.egg.beta.PlatLogoActivity::class to WarningInfo(
+                AppSettings.sTrypophobiaWarning,
                 android.R.string.dialog_alert_title,
                 R.string.message_trypophobia_warning
             ),
@@ -65,12 +66,21 @@ internal class WarningDialogAction : ActivityActionDispatcher.ActivityAction {
 
     override fun onCreate(activity: Activity) {
         val info = target[activity.javaClass.kotlin] ?: return
-        if (activity.getBoolean(info.key, false)) return
+        if (info.key.get(activity)) return
 
-        val composeView = ComposeView(activity)
-        composeView.setViewTreeLifecycleOwner(activity.lifecycleOwnerCompat)
-        // composeView.setViewTreeViewModelStoreOwner()
-        composeView.setViewTreeSavedStateRegistryOwner(activity.savedStateOwnerCompat)
+        val composeView = ComposeViewThemeBuilder(activity) {
+            val context = LocalContext.current
+            WarningDialog(
+                info.title,
+                info.message,
+                onConfirm = {
+                    info.key.set(context, true)
+                },
+                onCancel = {
+                    WallpaperPlatLogoUtils.finishWithAnimation(activity)
+                },
+            )
+        }
         activity.window.decorView.post {
             activity.addContentView(
                 composeView,
@@ -79,22 +89,6 @@ internal class WarningDialogAction : ActivityActionDispatcher.ActivityAction {
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             )
-        }
-        composeView.setContent {
-            EasterEggsTheme {
-                val context = LocalContext.current
-                WarningDialog(
-                    info.title,
-                    info.message,
-                    onConfirm = {
-                        context.putBoolean(info.key, true)
-                    },
-                    onCancel = {
-                        @Suppress("DEPRECATION")
-                        activity.onBackPressed()
-                    },
-                )
-            }
         }
     }
 
@@ -105,7 +99,7 @@ private fun WarningDialog(
     @StringRes title: Int,
     @StringRes message: Int,
     onConfirm: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
 ) {
     var visible by remember { mutableStateOf(true) }
     if (!visible) {

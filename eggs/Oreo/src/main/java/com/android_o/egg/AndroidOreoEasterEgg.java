@@ -1,0 +1,78 @@
+package com.android_o.egg;
+
+import com.dede.basic.provider.AndroidVersion;
+
+import static com.dede.basic.provider.TimelineEvent.timelineEvent;
+
+
+import androidx.annotation.NonNull;
+
+import com.dede.basic.provider.BaseEasterEgg;
+import com.dede.basic.provider.EasterEgg;
+import com.dede.basic.provider.EasterEggGroup;
+import com.dede.basic.provider.TimelineEvent;
+
+import java.util.List;
+
+import javax.inject.Singleton;
+
+import dagger.Module;
+import dagger.Provides;
+import dagger.hilt.InstallIn;
+import dagger.hilt.components.SingletonComponent;
+import dagger.multibindings.IntoSet;
+
+@Module
+@InstallIn(SingletonComponent.class)
+public class AndroidOreoEasterEgg {
+
+    @NonNull
+    @IntoSet
+    @Provides
+    @Singleton
+    public static BaseEasterEgg provideEasterEgg() {
+        return new EasterEggGroup(
+                new EasterEgg(
+                        R.drawable.o_android_logo,
+                        R.string.o_app_name,
+                        R.string.o_android_nickname,
+                        AndroidVersion.O_MR1,
+                        PlatLogoActivity.Point1.class
+                ) {
+                    @Override
+                    public SnapshotProvider provideSnapshotProvider() {
+                        return new SnapshotProvider(true);
+                    }
+                },
+                new EasterEgg(
+                        R.drawable.o_android_logo,
+                        R.string.o_app_name,
+                        R.string.o_android_nickname,
+                        AndroidVersion.O,
+                        PlatLogoActivity.class
+                ) {
+                    @Override
+                    public SnapshotProvider provideSnapshotProvider() {
+                        return new SnapshotProvider();
+                    }
+                }
+        );
+    }
+
+    @IntoSet
+    @Provides
+    @Singleton
+    @NonNull
+    public static List<TimelineEvent> provideTimelineEvents() {
+        return List.of(
+                timelineEvent(
+                        AndroidVersion.O_MR1,
+                        "O MR1.\nReleased publicly as Android 8.1 in December 2017."
+                ),
+                timelineEvent(
+                        AndroidVersion.O,
+                        "O.\nReleased publicly as Android 8.0 in August 2017."
+                )
+        );
+    }
+}

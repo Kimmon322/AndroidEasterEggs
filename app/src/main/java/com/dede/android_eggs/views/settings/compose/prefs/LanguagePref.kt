@@ -3,59 +3,58 @@
 package com.dede.android_eggs.views.settings.compose.prefs
 
 import android.app.LocaleConfig
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.util.Log
-import android.view.View
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.automirrored.rounded.NavigateNext
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Spellcheck
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import com.dede.android_eggs.BuildConfig
-import com.dede.android_eggs.R
-import com.dede.android_eggs.views.settings.compose.basic.ExpandOptionsPref
-import com.dede.android_eggs.views.settings.compose.basic.Option
-import com.dede.android_eggs.views.settings.compose.basic.OptionShapes
-import com.dede.android_eggs.views.settings.compose.basic.ValueOption
-import com.dede.android_eggs.views.settings.compose.basic.imageVectorIconBlock
-import com.dede.android_eggs.views.settings.compose.basic.radioButtonBlock
+import com.dede.android_eggs.composable.ScrollableModalBottomSheet
+import com.dede.android_eggs.settings_ui.basic.SettingPref
 import com.dede.basic.createLocalesContext
-import com.dede.basic.getLayoutDirection
+import kotlinx.coroutines.launch
 import java.util.Locale
 import com.dede.android_eggs.resources.R as StringsR
 
@@ -64,7 +63,6 @@ object LanguagePrefUtil {
     private const val TAG = "LanguagePref"
 
     const val SYSTEM = 0
-    private const val MORE = -1
     private const val SIMPLIFIED_CHINESE = 2    // zh-CN
     private const val TRADITIONAL_CHINESE = 3   // zh-TW
     private const val ENGLISH = 4               // en
@@ -98,49 +96,56 @@ object LanguagePrefUtil {
     private const val ROMANIAN = 32             // ro-RO
     private const val SWEDISH = 33              // sv-SE
     private const val BURMESE = 34              // my-MM
+    private const val BENGALI = 35              // bn-BD
+    private const val ALBANIAN = 36             // sq
+    private const val BULGARIAN = 37            // bg-BG
+    private const val PERSIAN = 38              // fa
 
-    class LangOp(
-        val value: Int,
-        @StringRes val titleRes: Int,
-        @StringRes val localeTitleRes: Int,
-        val locale: Locale
-    )
+    @Stable
+    @Immutable
+    class LangOp(val value: Int, @StringRes val langRes: Int, val locale: Locale)
+
+    val systemLangOp = LangOp(SYSTEM, StringsR.string.summary_system_default, Locale.getDefault())
 
     // @formatter:off
     private val languageOptions = listOf(
-        LangOp(SIMPLIFIED_CHINESE,  R.string.language_zh_SC,  StringsR.string.locale_lang_zh_SC,  Locale.SIMPLIFIED_CHINESE),
-        LangOp(TRADITIONAL_CHINESE, R.string.language_zh_TC,  StringsR.string.locale_lang_zh_TC,  Locale.TRADITIONAL_CHINESE),
-        LangOp(ENGLISH,             R.string.language_en,     StringsR.string.locale_lang_en,     Locale.ENGLISH),
-        LangOp(RUSSIAN,             R.string.language_ru,     StringsR.string.locale_lang_ru,     createLocale("ru")),
-        LangOp(ITALIAN,             R.string.language_it,     StringsR.string.locale_lang_it,     Locale.ITALIAN),
-        LangOp(GERMANY,             R.string.language_de,     StringsR.string.locale_lang_de,     Locale.GERMANY),
-        LangOp(SPANISH,             R.string.language_es,     StringsR.string.locale_lang_es,     createLocale("es")),
-        LangOp(PORTUGAL,            R.string.language_pt,     StringsR.string.locale_lang_pt,     createLocale("pt")),
-        LangOp(PORTUGAL_BRAZIL,     R.string.language_pt_BR,  StringsR.string.locale_lang_pt_BR,  createLocale("pt", "BR")),
-        LangOp(INDONESIA,           R.string.language_in_ID,  StringsR.string.locale_lang_in_ID,  createLocale("in", "ID")),
-        LangOp(ARABIC,              R.string.language_ar_SA,  StringsR.string.locale_lang_ar_SA,  createLocale("ar", "SA")),
-        LangOp(CROATIAN,            R.string.language_hr_HR,  StringsR.string.locale_lang_hr_HR,  createLocale("hr", "HR")),
-        LangOp(FRENCH,              R.string.language_fr,     StringsR.string.locale_lang_fr,     Locale.FRENCH),
-        LangOp(POLISH,              R.string.language_pl_PL,  StringsR.string.locale_lang_pl_PL,  createLocale("pl", "PL")),
-        LangOp(DUTCH,               R.string.language_nl_NL,  StringsR.string.locale_lang_nl_NL,  createLocale("nl", "NL")),
-        //LangOp(LATIN,               R.string.language_la_LA,  StringsR.string.locale_lang_la_LA,  createLocale("la", "LA")),
-        LangOp(TURKISH,             R.string.language_tr_TR,  StringsR.string.locale_lang_tr_TR,  createLocale("tr", "TR")),
-        LangOp(UKRAINIAN,           R.string.language_uk_UA,  StringsR.string.locale_lang_uk_UA,  createLocale("uk", "UA")),
-        LangOp(JAPANESE,            R.string.language_ja_JP,  StringsR.string.locale_lang_ja_JP,  Locale.JAPAN),
-        LangOp(KOREAN_KOREA,        R.string.language_ko_KR,     StringsR.string.locale_lang_ko_KR,     createLocale("ko","KR")),
-        LangOp(GREEK,               R.string.language_el_GR,  StringsR.string.locale_lang_el_GR,  createLocale("el", "GR")),
-        LangOp(FINNISH,             R.string.language_fi_FI,  StringsR.string.locale_lang_fi_FI,  createLocale("fi", "FI")),
-        LangOp(VIETNAMESE,          R.string.language_vi_VN,  StringsR.string.locale_lang_vi_VN,  createLocale("vi", "VN")),
-        LangOp(HUNGARIAN,           R.string.language_hu_HU,  StringsR.string.locale_lang_hu_HU,  createLocale("hu", "HU")),
-        LangOp(THAI,                R.string.language_th_TH,  StringsR.string.locale_lang_th_TH,  createLocale("th", "TH")),
-        LangOp(NORWEGIAN,           R.string.language_no_NO,  StringsR.string.locale_lang_no_NO,  createLocale("no", "NO")),
-        LangOp(FILIPINO,            R.string.language_fil_PH, StringsR.string.locale_lang_fil_PH, createLocale("fil", "PH")),
-        LangOp(LAO,                 R.string.language_lo_LA,  StringsR.string.locale_lang_lo_LA,  createLocale("lo", "LA")),
-        LangOp(CZECH,               R.string.language_cs_CZ,  StringsR.string.locale_lang_cs_CZ,  createLocale("cs", "CZ")),
-        LangOp(TAMIL,               R.string.language_ta,     StringsR.string.locale_lang_ta,     createLocale("ta","IN")),
-        LangOp(ROMANIAN,            R.string.language_ro,     StringsR.string.locale_lang_ro,     createLocale("ro","RO")),
-        LangOp(SWEDISH,             R.string.language_sv_SE,  StringsR.string.locale_lang_sv_SE,  createLocale("sv","SE")),
-        LangOp(BURMESE,             R.string.language_my_MM,  StringsR.string.locale_lang_my_MM,  createLocale("my","MM")),
+        LangOp(SIMPLIFIED_CHINESE,  StringsR.string.locale_lang_zh_SC,  Locale.SIMPLIFIED_CHINESE),
+        LangOp(TRADITIONAL_CHINESE, StringsR.string.locale_lang_zh_TC,  Locale.TRADITIONAL_CHINESE),
+        LangOp(ENGLISH,             StringsR.string.locale_lang_en,     Locale.ENGLISH),
+        LangOp(RUSSIAN,             StringsR.string.locale_lang_ru,     createLocale("ru")),
+        LangOp(ITALIAN,             StringsR.string.locale_lang_it,     Locale.ITALIAN),
+        LangOp(GERMANY,             StringsR.string.locale_lang_de,     Locale.GERMANY),
+        LangOp(SPANISH,             StringsR.string.locale_lang_es,     createLocale("es")),
+        LangOp(PORTUGAL,            StringsR.string.locale_lang_pt,     createLocale("pt")),
+        LangOp(PORTUGAL_BRAZIL,     StringsR.string.locale_lang_pt_BR,  createLocale("pt", "BR")),
+        LangOp(INDONESIA,           StringsR.string.locale_lang_in_ID,  createLocale("in", "ID")),
+        LangOp(ARABIC,              StringsR.string.locale_lang_ar_SA,  createLocale("ar", "SA")),
+        LangOp(CROATIAN,            StringsR.string.locale_lang_hr_HR,  createLocale("hr", "HR")),
+        LangOp(FRENCH,              StringsR.string.locale_lang_fr,     Locale.FRENCH),
+        LangOp(POLISH,              StringsR.string.locale_lang_pl_PL,  createLocale("pl", "PL")),
+        LangOp(DUTCH,               StringsR.string.locale_lang_nl_NL,  createLocale("nl", "NL")),
+        LangOp(LATIN,               StringsR.string.locale_lang_la_LA,  createLocale("la", "LA")),
+        LangOp(TURKISH,             StringsR.string.locale_lang_tr_TR,  createLocale("tr", "TR")),
+        LangOp(UKRAINIAN,           StringsR.string.locale_lang_uk_UA,  createLocale("uk", "UA")),
+        LangOp(JAPANESE,            StringsR.string.locale_lang_ja_JP,  Locale.JAPAN),
+        LangOp(KOREAN_KOREA,        StringsR.string.locale_lang_ko_KR,  createLocale("ko","KR")),
+        LangOp(GREEK,               StringsR.string.locale_lang_el_GR,  createLocale("el", "GR")),
+        LangOp(FINNISH,             StringsR.string.locale_lang_fi_FI,  createLocale("fi", "FI")),
+        LangOp(VIETNAMESE,          StringsR.string.locale_lang_vi_VN,  createLocale("vi", "VN")),
+        LangOp(HUNGARIAN,           StringsR.string.locale_lang_hu_HU,  createLocale("hu", "HU")),
+        LangOp(THAI,                StringsR.string.locale_lang_th_TH,  createLocale("th", "TH")),
+        LangOp(NORWEGIAN,           StringsR.string.locale_lang_no_NO,  createLocale("no", "NO")),
+        LangOp(FILIPINO,            StringsR.string.locale_lang_fil_PH, createLocale("fil", "PH")),
+        LangOp(LAO,                 StringsR.string.locale_lang_lo_LA,  createLocale("lo", "LA")),
+        LangOp(CZECH,               StringsR.string.locale_lang_cs_CZ,  createLocale("cs", "CZ")),
+        LangOp(TAMIL,               StringsR.string.locale_lang_ta,     createLocale("ta","IN")),
+        LangOp(ROMANIAN,            StringsR.string.locale_lang_ro,     createLocale("ro","RO")),
+        LangOp(SWEDISH,             StringsR.string.locale_lang_sv_SE,  createLocale("sv","SE")),
+        LangOp(BURMESE,             StringsR.string.locale_lang_my_MM,  createLocale("my","MM")),
+        LangOp(BENGALI,             StringsR.string.locale_lang_bn_BD,  createLocale("bn","BD")),
+        LangOp(ALBANIAN,            StringsR.string.locale_lang_sq,     createLocale("sq")),
+        LangOp(BULGARIAN,           StringsR.string.locale_lang_bg,     createLocale("bg","BG")),
+        LangOp(PERSIAN,             StringsR.string.locale_lang_fa,     createLocale("fa")),
     )
     // @formatter:on
 
@@ -150,7 +155,23 @@ object LanguagePrefUtil {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
     }
 
-    fun checkLocaleConfig(context: Context) {
+    fun getApplicationLocalesValue(): Int {
+        val applicationLocales = AppCompatDelegate.getApplicationLocales()
+        return getValueByLocale(applicationLocales)
+    }
+
+    fun setApplicationLocalesValue(option: Int): Boolean {
+        val locales = getLocaleByValue(option)
+        try {
+            AppCompatDelegate.setApplicationLocales(locales)
+        } catch (_: RuntimeException) {
+            // https://issuetracker.google.com/issues/318314368
+            return false
+        }
+        return true
+    }
+
+    internal fun checkLocaleConfig(context: Context) {
         // check languageOptions count
         val expected = languageOptions.size
         var actual = HashSet(languageOptions).size
@@ -172,7 +193,7 @@ object LanguagePrefUtil {
         // check gradle resourceConfigurations count
         actual = BuildConfig.LANGUAGE_RES
         check(expected == actual) {
-            "android.defaultConfig.resourceConfigurations length, expected: %d, actual: %d."
+            "android.androidResources.localeFilters length, expected: %d, actual: %d."
                 .format(expected, actual)
         }
     }
@@ -200,7 +221,7 @@ object LanguagePrefUtil {
     }
 
     fun getLangOpByValue(value: Int): LangOp? {
-        if (value == SYSTEM || value == MORE) {
+        if (value == SYSTEM) {
             return null
         }
         return checkNotNull(languageOptions.find { it.value == value }) {
@@ -219,7 +240,7 @@ object LanguagePrefUtil {
         return languageOptions.sortedWith(LangOpComparator(context))
     }
 
-    private class LangOpComparator(val context: Context) : Comparator<LangOp> {
+    private class LangOpComparator(private val context: Context) : Comparator<LangOp> {
 
         private val LangOp.compareValue: Int
             get() = when (value) {
@@ -229,7 +250,7 @@ object LanguagePrefUtil {
             }
 
         private val LangOp.compareName: String
-            get() = context.getString(titleRes)
+            get() = toLocalContext(context).getString(langRes)
 
         override fun compare(o1: LangOp, o2: LangOp): Int {
             var r = o1.compareValue.compareTo(o2.compareValue)
@@ -241,75 +262,69 @@ object LanguagePrefUtil {
     }
 }
 
+private fun launchAppLocaleSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS)
+            .setData("package:${context.packageName}".toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+}
+
 @Preview
 @Composable
 fun LanguagePref() {
-    val applicationLocales = AppCompatDelegate.getApplicationLocales()
-
-    var languageOptionValue by remember(applicationLocales) {
-        mutableIntStateOf(LanguagePrefUtil.getValueByLocale(applicationLocales))
+    var languageOptionValue by remember {
+        mutableIntStateOf(LanguagePrefUtil.getApplicationLocalesValue())
     }
     val langOp = remember(languageOptionValue) {
         LanguagePrefUtil.getLangOpByValue(languageOptionValue)
     }
 
-    val onOptionClick = { option: Int ->
-        languageOptionValue = option
-        val locales = LanguagePrefUtil.getLocaleByValue(option)
-        AppCompatDelegate.setApplicationLocales(locales)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun performOnOptionSelected(option: Int) {
+        scope.launch {
+            languageOptionValue = option
+            val result = LanguagePrefUtil.setApplicationLocalesValue(option)
+            if (!result) {
+                launchAppLocaleSettings(context)
+            }
+        }
     }
 
-    val context = LocalContext.current
+    var moreSheetVisible by remember { mutableStateOf(false) }
 
-    var moreDialogVisible by remember { mutableStateOf(false) }
-
-    if (moreDialogVisible) {
-        LanguageSelectedDialog(
+    if (moreSheetVisible) {
+        LanguageSelectedBottomSheet(
             languageOptions = LanguagePrefUtil.getLanguages(context),
-            currentLang = langOp,
+            selectedLangOp = langOp,
             onDismissRequest = {
-                moreDialogVisible = false
+                moreSheetVisible = false
             },
-            onLanguageSelected = {
-                moreDialogVisible = false
-                onOptionClick.invoke(it.value)
+            onLanguageSelected = { value ->
+                moreSheetVisible = false
+                performOnOptionSelected(value)
             }
         )
     }
 
-    ExpandOptionsPref(
+    SettingPref(
         leadingIcon = Icons.Rounded.Language,
         title = stringResource(StringsR.string.pref_title_language),
-    ) {
-        ValueOption(
-            leadingIcon = imageVectorIconBlock(imageVector = Icons.Rounded.Android),
-            shape = OptionShapes.firstShape(),
-            title = stringResource(id = StringsR.string.summary_system_default),
-            trailingContent = radioButtonBlock(languageOptionValue == LanguagePrefUtil.SYSTEM),
-            onOptionClick = onOptionClick,
-            value = LanguagePrefUtil.SYSTEM
-        )
-        if (langOp != null) {
-            ValueOption(
-                leadingIcon = imageVectorIconBlock(imageVector = Icons.Rounded.Spellcheck),
-                title = stringResource(id = langOp.titleRes),
-                trailingContent = radioButtonBlock(languageOptionValue == langOp.value),
-                onOptionClick = onOptionClick,
-                value = langOp.value
-            )
-        }
-        Option(
-            shape = OptionShapes.lastShape(),
-            leadingIcon = imageVectorIconBlock(imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted),
-            title = stringResource(id = StringsR.string.pref_title_language_more),
-            onClick = {
-                moreDialogVisible = true
-                if (BuildConfig.DEBUG) {
-                    LanguagePrefUtil.checkLocaleConfig(context)
-                }
+        desc = langOp?.let { stringResource(id = it.langRes) },
+        trailingContent = Icons.AutoMirrored.Rounded.NavigateNext,
+        onClick = {
+            moreSheetVisible = true
+            if (BuildConfig.DEBUG) {
+                LanguagePrefUtil.checkLocaleConfig(context)
             }
-        )
-    }
+        }
+    )
 }
 
 private fun LanguagePrefUtil.LangOp?.toLocalContext(base: Context): Context {
@@ -320,82 +335,91 @@ private fun LanguagePrefUtil.LangOp?.toLocalContext(base: Context): Context {
 }
 
 @Composable
-private fun LanguageSelectedDialog(
-    languageOptions: List<LanguagePrefUtil.LangOp>,
-    currentLang: LanguagePrefUtil.LangOp? = null,
-    onDismissRequest: () -> Unit,
-    onLanguageSelected: (LanguagePrefUtil.LangOp) -> Unit
-) {
-    val basicContext = LocalContext.current
+@Preview
+private fun LanguageSelectedBottomSheetPreview() {
+    val context = LocalContext.current
+    val languages = remember(context) { LanguagePrefUtil.getLanguages(context) }
+    LanguageSelectedBottomSheet(
+        languageOptions = languages,
+        onDismissRequest = {},
+        onLanguageSelected = {}
+    )
+}
 
-    var selectedLangOp by remember { mutableStateOf(currentLang) }
-    val localeContext = remember(selectedLangOp) {
-        selectedLangOp.toLocalContext(basicContext)
-    }
-    val localLayoutDirection = remember(localeContext) {
-        if (localeContext.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) LayoutDirection.Rtl else LayoutDirection.Ltr
-    }
-    // todo https://issuetracker.google.com/issues/204914500
-    CompositionLocalProvider(
-        LocalContext provides localeContext,
-        LocalLayoutDirection provides localLayoutDirection
+@Composable
+private fun LanguageSelectedBottomSheet(
+    languageOptions: List<LanguagePrefUtil.LangOp>,
+    selectedLangOp: LanguagePrefUtil.LangOp? = null,
+    onDismissRequest: () -> Unit,
+    onLanguageSelected: (Int) -> Unit
+) {
+    val lazyListState = rememberLazyListState()
+    ScrollableModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        scrollState = lazyListState,
     ) {
-        AlertDialog(
-            onDismissRequest = onDismissRequest,
-            title = {
-                Text(
-                    text = localeContext.getString(StringsR.string.pref_title_language),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                LazyColumn(
-                    modifier = Modifier.fillMaxHeight(0.7f)
+        val paddingValues = WindowInsets.safeDrawing.asPaddingValues()
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = PaddingValues(
+                start = 14.dp,
+                end = 14.dp,
+                bottom = paddingValues.calculateBottomPadding()
+            )
+        ) {
+            item {
+                LanguageItem(
+                    langOp = LanguagePrefUtil.systemLangOp,
+                    selected = selectedLangOp == null || selectedLangOp.value == LanguagePrefUtil.SYSTEM
                 ) {
-                    items(languageOptions) {
-                        Row(
-                            modifier = Modifier.clickable {
-                                selectedLangOp = it
-                            },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(modifier = Modifier.padding(start = 14.dp, end = 16.dp)) {
-                                RadioButton(selected = selectedLangOp == it, onClick = null)
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = localeContext.getString(it.titleRes),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = localeContext.getString(it.localeTitleRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissRequest) {
-                    Text(text = localeContext.getString(android.R.string.cancel))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val op = selectedLangOp
-                    if (op != null) {
-                        onLanguageSelected(op)
-                    }
-                }) {
-                    Text(text = localeContext.getString(android.R.string.ok))
+                    onLanguageSelected(LanguagePrefUtil.SYSTEM)
                 }
             }
+            items(languageOptions, key = { it.value }, contentType = { "lang" }) {
+                LanguageItem(it, it == selectedLangOp) {
+                    onLanguageSelected(it.value)
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LanguageItem(
+    langOp: LanguagePrefUtil.LangOp = LanguagePrefUtil.systemLangOp,
+    selected: Boolean = true,
+    onClick: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val localeContext = remember(langOp) { langOp.toLocalContext(context) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable {
+                onClick()
+            },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            selected = selected,
+            onClick = onClick,
         )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 6.dp)
+        ) {
+            Text(
+                text = localeContext.getString(langOp.langRes),
+                style = typography.titleMedium.copy(color = colorScheme.onSurface),
+            )
+            Text(
+                text = stringResource(langOp.langRes),
+                style = typography.bodySmall,
+            )
+        }
     }
 }

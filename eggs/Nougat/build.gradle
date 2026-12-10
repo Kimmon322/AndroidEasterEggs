@@ -1,18 +1,10 @@
 plugins {
-    id("easter.egg.library")
+    id("easter.eggs.library")
 }
 
 android {
 	namespace = "com.android_n.egg"
 	resourcePrefix = "n_"
-
-	sourceSets {
-		main {
-			res.srcDirs = ['res']
-			java.srcDirs = ['src']
-			manifest.srcFile 'AndroidManifest.xml'
-		}
-	}
 }
 
 dependencies {

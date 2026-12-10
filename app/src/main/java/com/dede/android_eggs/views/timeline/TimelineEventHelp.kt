@@ -7,19 +7,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.dede.basic.provider.TimelineEvent
 import com.dede.basic.utils.AppLocaleDateFormatter
-import java.util.Calendar
-import java.util.TimeZone
 
 object TimelineEventHelp {
 
     object EventComparator : Comparator<TimelineEvent> {
         override fun compare(o1: TimelineEvent, o2: TimelineEvent): Int {
-            var order = o2.year.compareTo(o1.year)
+            var order = o2.yearMonth.compareTo(o1.yearMonth)
             if (order == 0) {
-                order = o2.month.compareTo(o1.month)
-            }
-            if (order == 0) {
-                order = o2.apiLevel.compareTo(o1.apiLevel)
+                order = o2.version.fullApiLevel.compareTo(o1.version.fullApiLevel)
             }
             return order
         }
@@ -34,18 +29,10 @@ object TimelineEventHelp {
     }
 
     val TimelineEvent.localYear: String
-        get() {
-            val calendar = Calendar.getInstance(TimeZone.getDefault())
-            calendar.set(Calendar.YEAR, year)
-            return AppLocaleDateFormatter.getInstance("yyyy").format(calendar.time)
-        }
+        get() = AppLocaleDateFormatter.getInstance("yyyy").format(yearMonth)
 
     val TimelineEvent.localMonth: String
-        get() {
-            val calendar = Calendar.getInstance(TimeZone.getDefault())
-            calendar.set(Calendar.MONTH, month)
-            return AppLocaleDateFormatter.getInstance("MMMM").format(calendar.time)
-        }
+        get() = AppLocaleDateFormatter.getInstance("MMMM").format(yearMonth)
 
     val TimelineEvent.eventAnnotatedString: AnnotatedString
         get() {

@@ -1,37 +1,45 @@
 package com.dede.android_eggs.views.main.compose
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
-import androidx.activity.compose.PredictiveBackHandler
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animate
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme.colorScheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -39,21 +47,24 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.os.bundleOf
-import kotlinx.coroutines.flow.catch
+import com.dede.android_eggs.composable.appbar.HazeFloatingSurface
+import com.dede.android_eggs.ui.composes.predictiveBackProgressState
+import com.dede.basic.bundleBuilder
 import com.dede.android_eggs.resources.R as StringsR
 
 @Stable
@@ -61,32 +72,33 @@ class BottomSearchBarState(initVisible: Boolean, initSearchText: String) {
 
     var visible: Boolean by mutableStateOf(initVisible)
         private set
-    var searchText: String by mutableStateOf(initSearchText)
+
+    // Text and cursor as a single editing state: programmatic updates (voice
+    // input, clear) decide where the cursor lands, no view-side syncing needed.
+    var textFieldValue: TextFieldValue by mutableStateOf(
+        TextFieldValue(initSearchText, TextRange(initSearchText.length))
+    )
+        private set
+
+    var text: String
+        get() = textFieldValue.text
+        set(value) {
+            // Replace the whole text with the cursor moved to the end.
+            textFieldValue = TextFieldValue(value, TextRange(value.length))
+        }
+
+    /** Write back the editing state as-is, preserving cursor and IME composition. */
+    fun onTextChange(value: TextFieldValue) {
+        textFieldValue = value
+    }
 
     fun close() {
         visible = false
-        searchText = ""
+        text = ""
     }
 
     fun open() {
         visible = true
-    }
-
-    @Suppress("RedundantIf")
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is BottomSearchBarState) return false
-
-        if (visible != other.visible) return false
-        if (searchText != other.searchText) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = visible.hashCode()
-        result = 31 * result + searchText.hashCode()
-        return result
     }
 
     object BundleSaver : Saver<BottomSearchBarState, Bundle> {
@@ -102,10 +114,10 @@ class BottomSearchBarState(initVisible: Boolean, initSearchText: String) {
         }
 
         override fun SaverScope.save(value: BottomSearchBarState): Bundle {
-            return bundleOf(
-                KEY_VISIBLE to value.visible,
-                KEY_SEARCH_TEXT to value.searchText
-            )
+            return bundleBuilder {
+                putBoolean(KEY_VISIBLE, value.visible)
+                putString(KEY_SEARCH_TEXT, value.text)
+            }
         }
     }
 }
@@ -120,47 +132,49 @@ fun rememberBottomSearchBarState(
     }
 }
 
+internal val BottomSearchBarClearance = 76.dp
+private val SearchBarMaxWidth = 560.dp
+
 @Composable
 @Preview
 fun BottomSearchBar(
+    modifier: Modifier = Modifier,
     state: BottomSearchBarState = rememberBottomSearchBarState(true),
-    onClose: (() -> Unit)? = null
+    onClose: (() -> Unit)? = null,
 ) {
-    var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler(enabled = state.visible) { flow ->
-        flow.catch {
-            animate(backProgress, 0f) { value, _ ->
-                backProgress = value
-            }
-        }.collect { event ->
-            backProgress = event.progress
-        }
-        state.close()
-    }
-    LaunchedEffect(state.visible) {
-        if (state.visible) {
-            backProgress = 0f
-        }
-    }
-    AnimatedVisibility(
-        visible = state.visible,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-    ) {
-        BottomSearchBarView(
-            state = state,
-            modifier = Modifier
-                .graphicsLayer(
-                    scaleX = 1F - (0.1F * backProgress),
-                    scaleY = 1F - (0.1F * backProgress),
-                    transformOrigin = remember { TransformOrigin(0.5f, 1f) },
-                ),
-            shape = RoundedCornerShape(
-                topStart = (28 * backProgress).dp,
-                topEnd = (28 * backProgress).dp
+    val backProgress by predictiveBackProgressState(
+        enabled = state.visible,
+        onBackCompleted = { state.close() },
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(
+                WindowInsets.ime
+                    .union(WindowInsets.navigationBars)
+                    .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             ),
-            onClose = onClose,
-        )
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        AnimatedVisibility(
+            visible = state.visible,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        ) {
+            BottomSearchBarView(
+                state = state,
+                modifier = Modifier
+                    .widthIn(max = SearchBarMaxWidth)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .graphicsLayer {
+                        translationY = size.height * 0.3f * backProgress
+                        val scale = 1f - 0.05f * backProgress
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                onClose = onClose,
+            )
+        }
     }
 }
 
@@ -168,51 +182,71 @@ fun BottomSearchBar(
 private fun BottomSearchBarView(
     state: BottomSearchBarState,
     modifier: Modifier,
-    shape: Shape,
     onClose: (() -> Unit)?,
 ) {
     val currentOnClose by rememberUpdatedState(newValue = onClose)
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
+    val searchHint = stringResource(StringsR.string.label_search_hint)
+    var displayTextFieldValue by remember { mutableStateOf(state.textFieldValue) }
+    if (state.visible) {
+        displayTextFieldValue = state.textFieldValue
+    }
+    val hasText = displayTextFieldValue.text.isNotBlank()
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val text = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+        if (!text.isNullOrBlank()) {
+            state.text = text
+        }
+    }
+    val voiceSearchAvailable = remember(context) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .resolveActivity(context.packageManager) != null
+    }
+
     LaunchedEffect(state.visible) {
         if (state.visible) {
             focusRequester.requestFocus()
             keyboardController?.show()
         } else {
+            focusRequester.freeFocus()
             keyboardController?.hide()
         }
     }
-    Surface(
-        modifier = Modifier
-            .then(modifier)
-            .imePadding(),
-        shape = shape,
-        color = colorScheme.surfaceColorAtElevation(4.dp),
-        contentColor = colorScheme.onSurface,
-        tonalElevation = 4.dp,
-        shadowElevation = 4.dp,
+    HazeFloatingSurface(
+        modifier = modifier,
+        shape = CircleShape,
     ) {
-        TextField(modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester)
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-            value = state.searchText,
-            onValueChange = {
-                state.searchText = it
-            },
+        TextField(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .padding(horizontal = 4.dp),
+            value = displayTextFieldValue,
+            onValueChange = state::onTextChange,
             placeholder = {
-                Text(text = stringResource(StringsR.string.label_search_hint))
+                Text(text = searchHint)
             },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Search
             ),
             singleLine = true,
-            shape = RoundedCornerShape(50),
+            shape = CircleShape,
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
+                errorIndicatorColor = Color.Transparent,
+                errorContainerColor = Color.Transparent,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
             ),
             leadingIcon = {
                 IconButton(
@@ -229,18 +263,47 @@ private fun BottomSearchBarView(
                 }
             },
             trailingIcon = {
-                AnimatedVisibility(
-                    visible = state.searchText.isNotBlank(),
-                    enter = fadeIn() + scaleIn(),
-                    exit = fadeOut() + scaleOut(),
-                ) {
-                    IconButton(onClick = { state.searchText = "" }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Clear,
-                            contentDescription = null,
-                        )
+                Crossfade(targetState = hasText, label = "TrailingIcon") { hasContent ->
+                    if (hasContent) {
+                        IconButton(onClick = { state.text = "" }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Clear,
+                                contentDescription = null,
+                            )
+                        }
+                    } else if (voiceSearchAvailable) {
+                        IconButton(
+                            onClick = {
+                                val intent =
+                                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(
+                                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                                        )
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, searchHint)
+                                        // Match the in-app language, not the system one
+                                        val appLocales =
+                                            AppCompatDelegate.getApplicationLocales()
+                                        if (!appLocales.isEmpty) {
+                                            putExtra(
+                                                RecognizerIntent.EXTRA_LANGUAGE,
+                                                appLocales.get(0)?.toLanguageTag(),
+                                            )
+                                        }
+                                    }
+                                try {
+                                    voiceLauncher.launch(intent)
+                                } catch (_: ActivityNotFoundException) {
+                                    // The recognizer may disappear between the availability check and launch
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                            )
+                        }
                     }
-
                 }
             })
     }

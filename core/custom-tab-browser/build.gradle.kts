@@ -1,5 +1,5 @@
 plugins {
-    id("easter.egg.library")
+    id("easter.eggs.library")
 }
 
 android {
@@ -7,8 +7,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:theme"))
-    implementation(project(":core:settings"))
+    implementation(project(":core:system-colors"))
 
     implementation(libs.androidx.core)
     implementation(libs.androidx.browser)

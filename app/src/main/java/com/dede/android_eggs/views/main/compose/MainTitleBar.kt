@@ -3,41 +3,45 @@
 package com.dede.android_eggs.views.main.compose
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DrawerState
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults.pinnedScrollBehavior
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.dede.android_eggs.R
+import com.dede.android_eggs.composable.appbar.HazeAppBar
+import com.dede.android_eggs.ui.composes.icons.rounded.SettingsOutline
 import kotlinx.coroutines.launch
 import com.dede.android_eggs.resources.R as StringsR
 
 @Composable
 @Preview
 fun MainTitleBar(
-    scrollBehavior: TopAppBarScrollBehavior = pinnedScrollBehavior(),
+    modifier: Modifier = Modifier,
     searchBarState: BottomSearchBarState = rememberBottomSearchBarState(),
-    drawerState: DrawerState? = null
+    drawerState: DrawerState? = null,
+    showSettingsAction: Boolean = true,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     val scope = rememberCoroutineScope()
-    CenterAlignedTopAppBar(
+    HazeAppBar(
+        modifier = modifier,
+        title = stringResource(R.string.app_name),
         scrollBehavior = scrollBehavior,
         navigationIcon = {
             AnimatedVisibility(
@@ -47,8 +51,12 @@ fun MainTitleBar(
             ) {
                 IconButton(
                     onClick = {
-                        // show searchBar
                         searchBarState.open()
+                        if (drawerState != null && drawerState.isOpen) {
+                            scope.launch {
+                                drawerState.close()
+                            }
+                        }
                     },
                 ) {
                     Icon(
@@ -58,29 +66,46 @@ fun MainTitleBar(
                 }
             }
         },
-        title = {
-            Text(
-                text = stringResource(R.string.app_name),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.Medium
-            )
-        },
         actions = {
-            IconButton(
-                onClick = {
-                    searchBarState.close()
-                    scope.launch {
-                        drawerState?.open()
+            if (showSettingsAction) {
+                val drawerOpen = drawerState?.currentValue == DrawerValue.Open
+                Crossfade(drawerOpen) { isOpen ->
+                    if (isOpen) {
+                        // close drawer
+                        IconButton(
+                            onClick = {
+                                if (drawerState != null && drawerState.isOpen) {
+                                    scope.launch {
+                                        drawerState.close()
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = stringResource(StringsR.string.label_back),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    } else {
+                        // open drawer
+                        IconButton(
+                            onClick = {
+                                searchBarState.close()
+                                scope.launch {
+                                    drawerState?.open()
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SettingsOutline,
+                                contentDescription = stringResource(StringsR.string.label_settings),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
-                },
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = stringResource(StringsR.string.label_settings),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
+                }
             }
-        }
+        },
     )
 }
